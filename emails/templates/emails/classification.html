@@ -1,0 +1,198 @@
+<!-- Classification page: dashboard ke andar fetch hokar load hota hai (starred / sent / categorized ki tarah).
+     Page khulte hi status check karta hai; agar classify hone wali emails hain aur kuch chal nahi raha to apne aap start kar deta hai. -->
+<style>
+.cls-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:16px 0}
+.cls-stat{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:14px}
+.cls-stat small{color:var(--muted);font-size:.75rem}
+.cls-stat strong{display:block;font-size:1.5rem;margin-top:4px}
+.cls-bar{height:16px;background:rgba(127,127,127,.18);border-radius:999px;overflow:hidden;margin-top:8px}
+.cls-bar>div{height:100%;width:0;border-radius:999px;background:linear-gradient(90deg,var(--c1,#0EC9C8),var(--c2,#25F0E5));transition:width .6s ease}
+.cls-row{display:flex;justify-content:space-between;gap:10px;align-items:baseline;flex-wrap:wrap}
+.cls-pct{font-size:2rem;font-weight:800}
+.cls-badge{display:inline-block;padding:3px 12px;border-radius:999px;font-size:.78rem;font-weight:700;border:1px solid var(--border)}
+.cls-badge.running{background:rgba(34,197,94,.18);color:#22c55e;border-color:#22c55e}
+.cls-badge.queued{background:rgba(234,179,8,.18);color:#eab308;border-color:#eab308}
+.cls-badge.completed{background:rgba(14,201,200,.15);color:var(--c1,#0EC9C8);border-color:var(--c1,#0EC9C8)}
+.cls-badge.failed,.cls-badge.stalled{background:rgba(239,68,68,.15);color:#ef4444;border-color:#ef4444}
+.cls-note{font-size:.82rem;margin-top:10px;padding:10px 12px;border-radius:10px;border:1px solid var(--border);background:rgba(127,127,127,.08)}
+.cls-note.warn{border-color:#eab308}
+.cls-note.err{border-color:#ef4444}
+.cls-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+.cls-actions button{border-radius:10px;padding:9px 16px;cursor:pointer;border:1px solid var(--border);background:var(--card);color:var(--text)}
+.cls-actions button:disabled{opacity:.5;cursor:not-allowed}
+.cls-actions .cls-primary{background:linear-gradient(90deg,var(--c1,#0EC9C8),var(--c2,#25F0E5));color:#fff;border:0}
+</style>
+
+<div id="clsRoot">
+    <div class="box mb-3">
+        <div class="cls-row">
+            <h5 class="fw-bold mb-0">🧠 Email Classification</h5>
+            <span class="cls-badge" id="clsBadge">Checking…</span>
+        </div>
+        <p class="text-muted small mb-2 mt-1">
+            Saari unclassified emails yahan classify hoti hain, aur nayi Gmail emails background me apne aap classify hoti rehti hain.
+        </p>
+
+        <!-- Overall coverage -->
+        <div class="cls-row mt-3">
+            <div><small class="text-muted">Overall classified</small><div class="cls-pct" id="clsCoveragePct">0%</div></div>
+            <small class="text-muted" id="clsCoverageText"></small>
+        </div>
+        <div class="cls-bar"><div id="clsCoverageBar"></div></div>
+
+        <!-- Current run -->
+        <div class="cls-row mt-4">
+            <div><small class="text-muted">Current run progress</small><div class="cls-pct" id="clsRunPct">0%</div></div>
+            <small class="text-muted" id="clsRunText">Not running</small>
+        </div>
+        <div class="cls-bar"><div id="clsRunBar"></div></div>
+
+        <div id="clsNote" class="cls-note" hidden></div>
+
+        <div class="cls-actions">
+            <button type="button" class="cls-primary" id="clsStart">▶ Classify all unclassified emails</button>
+            <button type="button" id="clsRefresh">↻ Refresh</button>
+        </div>
+    </div>
+
+    <div class="cls-grid">
+        <div class="cls-stat"><small>Total emails</small><strong id="clsTotal">0</strong></div>
+        <div class="cls-stat"><small>Classified</small><strong id="clsClassified">0</strong></div>
+        <div class="cls-stat"><small>Unclassified</small><strong id="clsUnclassified">0</strong></div>
+        <div class="cls-stat"><small>Pending (new)</small><strong id="clsPending">0</strong></div>
+        <div class="cls-stat"><small>Processing</small><strong id="clsProcessing">0</strong></div>
+        <div class="cls-stat"><small>Failed</small><strong id="clsFailed">0</strong></div>
+    </div>
+</div>
+
+<script>
+(function () {
+    const STATUS = "{% url 'classification_status_api' %}";
+    const START = "{% url 'classification_start_api' %}";
+    const $ = id => document.getElementById(id);
+    const num = v => Number(v || 0).toLocaleString();
+    let timer = null, first = true, busy = false;
+
+    const csrf = () => {
+        const m = document.cookie.match(/(?:^|; )csrftoken=([^;]*)/);
+        return m ? decodeURIComponent(m[1]) : "";
+    };
+    const say = msg => { if (typeof toast === "function") toast(msg); };
+
+    function fmtEta(sec) {
+        if (sec == null) return "";
+        if (sec < 60) return sec + "s";
+        const m = Math.round(sec / 60);
+        return m < 60 ? m + " min" : Math.floor(m / 60) + "h " + (m % 60) + "m";
+    }
+
+    function note(text, kind) {
+        const el = $("clsNote");
+        el.hidden = !text;
+        el.className = "cls-note" + (kind ? " " + kind : "");
+        el.textContent = text || "";
+    }
+
+    function render(d) {
+        const c = d.counts, r = d.run;
+
+        $("clsTotal").textContent = num(c.total);
+        $("clsClassified").textContent = num(c.classified + c.user_classified);
+        $("clsUnclassified").textContent = num(c.unclassified);
+        $("clsPending").textContent = num(c.pending);
+        $("clsProcessing").textContent = num(c.processing);
+        $("clsFailed").textContent = num(c.failed);
+
+        $("clsCoveragePct").textContent = d.coverage_percent + "%";
+        $("clsCoverageBar").style.width = d.coverage_percent + "%";
+        $("clsCoverageText").textContent = num(c.classified + c.user_classified) + " of " + num(c.total) + " emails";
+
+        const labels = { idle: "Idle", queued: "Queued", running: "Running", completed: "Completed", failed: "Failed", stalled: "Stopped" };
+        const badge = $("clsBadge");
+        badge.textContent = labels[r.status] || r.status;
+        badge.className = "cls-badge " + r.status;
+
+        $("clsRunPct").textContent = r.percent + "%";
+        $("clsRunBar").style.width = r.percent + "%";
+
+        let text = "Not running";
+        if (r.status === "running") {
+            text = num(r.processed) + " / " + num(r.total) + " processed";
+            if (r.rate_per_min) text += " · " + r.rate_per_min + "/min";
+            if (r.eta_seconds != null) text += " · ~" + fmtEta(r.eta_seconds) + " left";
+        } else if (r.status === "queued") {
+            text = "Waiting for the Celery worker…";
+        } else if (r.status === "completed") {
+            text = num(r.processed) + " processed · " + num(r.classified) + " classified, " + num(r.unclassified) + " unclassified, " + num(r.failed) + " failed";
+        }
+        $("clsRunText").textContent = text;
+
+        // Messages
+        if (r.status === "queued" && r.queued_seconds > 45) {
+            note("Task is queued but no worker picked it up. Start the worker:  celery -A project worker -l info --pool=solo", "warn");
+        } else if (r.status === "stalled") {
+            note("The last run stopped unexpectedly (worker closed?). Press the button to resume — emails already classified are not repeated.", "err");
+        } else if (r.status === "failed") {
+            note("Classification failed: " + (r.message || "unknown error"), "err");
+        } else if (r.ai_unavailable) {
+            note("Ollama was not reachable, so only rules and fallback were used for this run. Start Ollama and press the button again to use AI.", "warn");
+        } else if (d.auto_started === "queued") {
+            note("Classification was started automatically.", "");
+        } else if (r.status === "idle" && c.unclassified + c.pending + c.failed === 0) {
+            note("All emails are classified. 🎉 New emails will be classified automatically.", "");
+        } else {
+            note("", "");
+        }
+
+        const active = r.status === "running" || r.status === "queued";
+        $("clsStart").disabled = active;
+        $("clsStart").textContent = active ? "⏳ Classification in progress…" : "▶ Classify all unclassified emails";
+        return active;
+    }
+
+    async function poll(auto) {
+        if (!$("clsRoot")) { clearTimeout(timer); return; }   // page se bahar gaye
+        if (busy) return;
+        busy = true;
+        let active = false;
+        try {
+            const res = await fetch(STATUS + (auto ? "?auto=1" : ""), {
+                credentials: "same-origin", headers: { "X-Requested-With": "XMLHttpRequest" }
+            });
+            const data = await res.json();
+            if (!res.ok || !data.success) throw new Error(data.message || "Could not load status");
+            active = render(data);
+            if (typeof window.refreshCounts === "function") window.refreshCounts();
+        } catch (err) {
+            note(err.message, "err");
+        } finally {
+            busy = false;
+        }
+        clearTimeout(timer);
+        timer = setTimeout(() => poll(false), active ? 3000 : 15000);
+    }
+
+    $("clsStart").addEventListener("click", async () => {
+        $("clsStart").disabled = true;
+        try {
+            const fd = new FormData();
+            fd.append("include_unclassified", "1");
+            const res = await fetch(START, {
+                method: "POST", credentials: "same-origin",
+                headers: { "X-CSRFToken": csrf(), "X-Requested-With": "XMLHttpRequest" }, body: fd
+            });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok || data.success === false) throw new Error(data.message || "Could not start (HTTP " + res.status + ")");
+            say(data.message);
+        } catch (err) {
+            note(err.message, "err");
+        }
+        poll(false);
+    });
+
+    $("clsRefresh").addEventListener("click", () => poll(false));
+
+    // Pehli baar: status dekho aur zarurat ho to khud start karo
+    poll(first); first = false;
+})();
+</script>

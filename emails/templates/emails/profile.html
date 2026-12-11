@@ -1,0 +1,336 @@
+{% load static %}
+{% csrf_token %}
+
+<style>
+    .pr-scope { --pr-border: rgba(14,201,200,.28); --pr-hover: rgba(14,201,200,.10); }
+    .pr-scope .pr-hero {
+        display:flex; flex-wrap:wrap; gap:18px; align-items:center;
+        padding:1.25rem;
+    }
+    .pr-scope .pr-avatar {
+        width:96px; height:96px; border-radius:50%;
+        display:flex; align-items:center; justify-content:center;
+        font-size:2.1rem; font-weight:800; color:#fff;
+        background:linear-gradient(135deg, var(--c1), var(--c2));
+        box-shadow:0 6px 24px rgba(14,201,200,.35);
+        flex-shrink:0;
+    }
+    .pr-scope .pr-name { font-weight:800; font-size:1.35rem; margin:0; }
+    .pr-scope .pr-email { color:var(--muted); font-size:.9rem; }
+    .pr-scope .pr-meta { color:var(--muted); font-size:.8rem; margin-top:4px; }
+    .pr-scope .pr-chips { display:flex; gap:6px; flex-wrap:wrap; margin-top:8px; }
+    .pr-scope .pr-chip {
+        background:rgba(14,201,200,.15); color:var(--c1);
+        padding:.2rem .55rem; border-radius:6px; font-size:.72rem; font-weight:600;
+    }
+    .pr-scope .pr-chip.green { background:rgba(34,197,94,.15); color:#22c55e; }
+    .pr-scope .pr-chip.orange { background:rgba(249,115,22,.15); color:#f97316; }
+    .pr-scope .pr-chip.red { background:rgba(239,68,68,.15); color:#ef4444; }
+
+    .pr-scope .pr-stats {
+        display:grid; gap:12px;
+        grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+    }
+    .pr-scope .pr-stat {
+        padding:.9rem 1rem; border:1px solid var(--pr-border);
+        border-radius:12px; background:rgba(14,201,200,.04);
+    }
+    .pr-scope .pr-stat .v {
+        font-size:1.5rem; font-weight:800; color:var(--c1);
+    }
+    .pr-scope .pr-stat .l {
+        font-size:.78rem; color:var(--muted); text-transform:uppercase;
+        letter-spacing:.04em; font-weight:600;
+    }
+    .pr-scope .pr-form .form-label { font-weight:600; font-size:.85rem; }
+    .pr-scope .pr-form .form-control { background:transparent; color:var(--text); }
+    .pr-scope .pr-form .form-control:focus { box-shadow:0 0 0 .2rem rgba(14,201,200,.25); }
+    .pr-scope .pr-actions { display:flex; gap:8px; flex-wrap:wrap; }
+    .pr-scope .pr-section-title {
+        font-weight:700; font-size:.9rem; text-transform:uppercase;
+        color:var(--c1); letter-spacing:.05em; margin:0 0 .75rem;
+    }
+    .pr-scope .pr-meta-list { display:grid; gap:6px; font-size:.85rem; }
+    .pr-scope .pr-meta-list .row-line {
+        display:flex; justify-content:space-between; gap:10px;
+        padding:.35rem 0; border-bottom:1px dashed var(--pr-border);
+    }
+    .pr-scope .pr-meta-list .row-line:last-child { border-bottom:0; }
+    .pr-scope .pr-meta-list .k { color:var(--muted); }
+    .pr-scope .pr-meta-list .v { font-weight:600; word-break:break-all; text-align:right; }
+    .pr-scope .pr-alert {
+        padding:.65rem .85rem; border-radius:8px; font-size:.85rem;
+        margin-bottom:10px; display:none;
+    }
+    .pr-scope .pr-alert.ok  { display:block; background:rgba(34,197,94,.15); color:#22c55e; }
+    .pr-scope .pr-alert.err { display:block; background:rgba(239,68,68,.15); color:#ef4444; }
+</style>
+
+<div class="pr-scope">
+    <!-- Loading -->
+    <div id="prLoading" class="box text-center py-5">
+        <span class="spinner-border text-info"></span>
+        <div class="text-muted small mt-2">Loading profile...</div>
+    </div>
+
+    <div id="prMain" hidden>
+        <!-- HERO -->
+        <div class="box pr-hero mb-4">
+            <div class="pr-avatar" id="prAvatar">U</div>
+            <div class="flex-grow-1" style="min-width:200px;">
+                <h4 class="pr-name" id="prName">—</h4>
+                <div class="pr-email"><i class="fas fa-envelope me-1"></i><span id="prEmail">—</span></div>
+                <div class="pr-meta">
+                    <i class="fas fa-calendar me-1"></i>Joined <span id="prJoined">—</span>
+                </div>
+                <div class="pr-chips" id="prChips"></div>
+            </div>
+            <div class="ms-auto">
+                <button class="btn btn-main btn-sm" id="prEditBtn">
+                    <i class="fas fa-pen me-1"></i>Edit Profile
+                </button>
+            </div>
+        </div>
+
+        <!-- STATS -->
+        <div class="box mb-4">
+            <h6 class="pr-section-title"><i class="fas fa-chart-simple me-2"></i>Inbox Stats</h6>
+            <div class="pr-stats" id="prStats"></div>
+        </div>
+
+        <!-- EDIT FORM (hidden by default) -->
+        <div class="box pr-form mb-4" id="prEditBox" hidden>
+            <h6 class="pr-section-title"><i class="fas fa-pen me-2"></i>Edit Profile</h6>
+            <div class="pr-alert" id="prEditAlert"></div>
+
+            <div class="row g-3">
+                <div class="col-md-6">
+                    <label class="form-label" for="prFirstName">First name</label>
+                    <input type="text" class="form-control" id="prFirstName" maxlength="150">
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label" for="prLastName">Last name</label>
+                    <input type="text" class="form-control" id="prLastName" maxlength="150">
+                </div>
+                <div class="col-12">
+                    <label class="form-label" for="prEmailInput">Email</label>
+                    <input type="email" class="form-control" id="prEmailInput" maxlength="254">
+                    <small class="text-muted">This is your sign-in email. Change only if necessary.</small>
+                </div>
+            </div>
+
+            <div class="pr-actions mt-3">
+                <button class="btn btn-main btn-sm" id="prSaveBtn">
+                    <span class="spinner-border spinner-border-sm d-none" id="prSaveSpin"></span>
+                    <i class="fas fa-floppy-disk me-1"></i>Save Changes
+                </button>
+                <button class="btn btn-outline-secondary btn-sm" id="prCancelBtn">Cancel</button>
+            </div>
+        </div>
+
+        <!-- GMAIL CONNECTION -->
+        <div class="box mb-4">
+            <h6 class="pr-section-title"><i class="fab fa-google me-2"></i>Google / Gmail Connection</h6>
+            <div class="pr-meta-list" id="prGmailMeta"></div>
+        </div>
+    </div>
+</div>
+
+<script>
+(function () {
+    const API_DATA   = "/profile/data/";
+    const API_UPDATE = "/profile/update/";
+
+    const loadingEl = document.getElementById("prLoading");
+    const mainEl    = document.getElementById("prMain");
+    const alertEl   = document.getElementById("prEditAlert");
+    const editBox   = document.getElementById("prEditBox");
+
+    function getCookie(name) {
+        const v = document.cookie.match('(^|;)\\s*' + name + '\\s*=\\s*([^;]+)');
+        return v ? v.pop() : '';
+    }
+    const CSRF = getCookie('csrftoken');
+
+    function esc(s) {
+        return String(s == null ? "" : s).replace(/[&<>"']/g, m => ({
+            "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
+        }[m]));
+    }
+
+    function fmtDate(iso) {
+        if (!iso) return "—";
+        const d = new Date(iso);
+        if (isNaN(d)) return "—";
+        return d.toLocaleDateString([], { day:'2-digit', month:'short', year:'numeric' });
+    }
+    function fmtDateTime(iso) {
+        if (!iso) return "Never";
+        const d = new Date(iso);
+        if (isNaN(d)) return "Never";
+        return d.toLocaleString([], {
+            day:'2-digit', month:'short', year:'numeric',
+            hour:'2-digit', minute:'2-digit'
+        });
+    }
+
+    function showAlert(kind, msg) {
+        alertEl.className = "pr-alert " + (kind === "ok" ? "ok" : "err");
+        alertEl.textContent = msg;
+        if (kind === "ok") {
+            setTimeout(() => { alertEl.className = "pr-alert"; }, 4000);
+        }
+    }
+
+    function renderStats(counts) {
+        const map = [
+            ["total",     "Total"],
+            ["unread",    "Unread"],
+            ["read",      "Read"],
+            ["starred",   "Starred"],
+            ["important", "Important"],
+            ["urgent",    "Urgent"],
+            ["classified","Classified"],
+            ["pending",   "Pending"],
+            ["sent",      "Sent"],
+            ["drafts",    "Drafts"],
+        ];
+        document.getElementById("prStats").innerHTML = map.map(([k, label]) => `
+            <div class="pr-stat">
+                <div class="v">${counts[k] ?? 0}</div>
+                <div class="l">${label}</div>
+            </div>
+        `).join("");
+    }
+
+    function renderChips(profile, gmail) {
+        const chips = [];
+        if (gmail.connected) {
+            chips.push('<span class="pr-chip green"><i class="fas fa-check me-1"></i>Google Connected</span>');
+        } else {
+            chips.push('<span class="pr-chip red"><i class="fas fa-xmark me-1"></i>Google Not Connected</span>');
+        }
+        if (gmail.initial_completed) {
+            chips.push('<span class="pr-chip green"><i class="fas fa-sync me-1"></i>Gmail Synced</span>');
+        } else {
+            chips.push('<span class="pr-chip orange"><i class="fas fa-hourglass-half me-1"></i>Sync Pending</span>');
+        }
+        if (profile.is_staff) chips.push('<span class="pr-chip"><i class="fas fa-shield me-1"></i>Staff</span>');
+        if (profile.is_superuser) chips.push('<span class="pr-chip"><i class="fas fa-crown me-1"></i>Superuser</span>');
+        document.getElementById("prChips").innerHTML = chips.join("");
+    }
+
+    function renderGmailMeta(gmail) {
+        const rows = [
+            ["Status",          gmail.connected ? "Connected" : "Not connected"],
+            ["Initial sync",    gmail.initial_completed ? "Completed" : "Not completed"],
+            ["Sync status",     gmail.sync_status || "—"],
+            ["Synced messages", `${gmail.synced_messages} / ${gmail.total_messages}`],
+            ["Last synced",     fmtDateTime(gmail.last_synced_at)],
+            ["Scopes",          (gmail.scopes || []).join(", ") || "—"],
+        ];
+        document.getElementById("prGmailMeta").innerHTML = rows.map(([k, v]) => `
+            <div class="row-line">
+                <div class="k">${esc(k)}</div>
+                <div class="v">${esc(v)}</div>
+            </div>
+        `).join("");
+    }
+
+    function renderProfile(data) {
+        const p = data.profile;
+        const c = data.counts;
+        const g = data.gmail;
+
+        document.getElementById("prAvatar").textContent = p.initials || "U";
+        document.getElementById("prName").textContent   = p.full_name || p.username;
+        document.getElementById("prEmail").textContent  = p.email || "—";
+        document.getElementById("prJoined").textContent = fmtDate(p.date_joined);
+
+        renderChips(p, g);
+        renderStats(c);
+        renderGmailMeta(g);
+
+        // Prefill edit inputs
+        document.getElementById("prFirstName").value  = p.first_name || "";
+        document.getElementById("prLastName").value   = p.last_name  || "";
+        document.getElementById("prEmailInput").value = p.email      || "";
+
+        // store for later use
+        window.__prProfile = p;
+    }
+
+    async function loadProfile() {
+        try {
+            const res = await fetch(API_DATA, { headers: { "X-Requested-With": "XMLHttpRequest" }});
+            const data = await res.json();
+            if (!data.success) {
+                loadingEl.innerHTML = `<div class="text-danger">${esc(data.message || "Could not load profile")}</div>`;
+                return;
+            }
+            renderProfile(data);
+            loadingEl.hidden = true;
+            mainEl.hidden = false;
+        } catch (err) {
+            loadingEl.innerHTML = `<div class="text-danger">Error: ${esc(err.message)}</div>`;
+        }
+    }
+
+    // ----- Events -----
+    document.getElementById("prEditBtn").addEventListener("click", () => {
+        editBox.hidden = false;
+        alertEl.className = "pr-alert";
+        editBox.scrollIntoView({ behavior: "smooth", block: "center" });
+    });
+
+    document.getElementById("prCancelBtn").addEventListener("click", () => {
+        editBox.hidden = true;
+        alertEl.className = "pr-alert";
+        // reset to current values
+        const p = window.__prProfile || {};
+        document.getElementById("prFirstName").value  = p.first_name || "";
+        document.getElementById("prLastName").value   = p.last_name  || "";
+        document.getElementById("prEmailInput").value = p.email      || "";
+    });
+
+    document.getElementById("prSaveBtn").addEventListener("click", async () => {
+        const btn  = document.getElementById("prSaveBtn");
+        const spin = document.getElementById("prSaveSpin");
+        btn.disabled = true;
+        spin.classList.remove("d-none");
+
+        try {
+            const res = await fetch(API_UPDATE, {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                    "X-CSRFToken": CSRF,
+                    "X-Requested-With": "XMLHttpRequest",
+                },
+                body: JSON.stringify({
+                    first_name: document.getElementById("prFirstName").value.trim(),
+                    last_name:  document.getElementById("prLastName").value.trim(),
+                    email:      document.getElementById("prEmailInput").value.trim(),
+                }),
+            });
+            const data = await res.json();
+            if (!data.success) {
+                showAlert("err", data.message || "Update failed");
+                return;
+            }
+            showAlert("ok", data.message || "Profile updated");
+            // Reload fresh data
+            await loadProfile();
+            editBox.hidden = true;
+        } catch (err) {
+            showAlert("err", "Error: " + err.message);
+        } finally {
+            btn.disabled = false;
+            spin.classList.add("d-none");
+        }
+    });
+
+    // Initial load
+    loadProfile();
+})();
+</script>

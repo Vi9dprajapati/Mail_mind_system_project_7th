@@ -1,0 +1,232 @@
+<!-- Sent Emails page: dashboard ke andar fetch hokar load hota hai (starred / important / urgent / unread ki tarah). -->
+<style>
+.sn-toolbar{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px}
+.sn-toolbar input,.sn-toolbar select{background:var(--card);color:var(--text);border:1px solid var(--border);border-radius:9px;padding:9px 12px;outline:none}
+.sn-toolbar input{flex:1;min-width:200px}
+.sn-toolbar button{border:1px solid var(--border);background:var(--card);color:var(--text);border-radius:9px;padding:9px 14px;cursor:pointer}
+.sn-toolbar button:hover,.sn-toolbar input:focus{border-color:var(--c2,#25F0E5)}
+.sn-toolbar button:disabled{opacity:.5;cursor:wait}
+.sn-chip{background:rgba(14,201,200,.15);border-radius:6px;padding:1px 7px;font-size:.7rem;margin-left:6px}
+
+/* Fallback reader (sirf tab use hota hai jab dashboard me MailPanel nahi hai) */
+.sn-overlay{position:fixed;inset:0;z-index:99999;background:rgba(5,10,25,.7);backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center}
+.sn-overlay[hidden]{display:none}
+.sn-reader{width:min(900px,94vw);height:min(90vh,820px);background:var(--bg,#0a0a0a);color:var(--text);border:1px solid var(--c1,#0EC9C8);border-radius:16px;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 20px 60px #000a}
+.sn-reader header{display:flex;justify-content:space-between;gap:12px;padding:16px;border-bottom:1px solid var(--border)}
+.sn-reader h2{font-size:1.1rem;margin:0;overflow-wrap:anywhere}
+.sn-reader .sn-meta{font-size:.78rem;color:var(--muted);margin-top:6px;overflow-wrap:anywhere}
+.sn-reader .sn-actions{display:flex;gap:8px;padding:10px 16px;border-bottom:1px solid var(--border)}
+.sn-reader button{border:1px solid var(--border);background:transparent;color:var(--text);border-radius:8px;padding:7px 12px;cursor:pointer;font-size:.8rem}
+.sn-reader button:hover{border-color:var(--c2,#25F0E5)}
+.sn-body{flex:1;min-height:0;overflow:auto;padding:16px}
+.sn-body iframe{width:100%;min-height:380px;border:1px solid var(--border);border-radius:9px;background:#fff;display:block}
+.sn-body pre{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.7;font-family:inherit;margin:0}
+</style>
+
+<div class="box">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <h5 class="fw-bold mb-0">📤 Sent Emails</h5>
+        <small class="text-muted" id="snCount"></small>
+    </div>
+
+    <div class="sn-toolbar">
+        <input type="search" id="snSearch" placeholder="Search sent emails (to, subject, message)...">
+        <select id="snSort" aria-label="Sort">
+            <option value="newest">Newest first</option>
+            <option value="oldest">Oldest first</option>
+        </select>
+        <button type="button" id="snRefresh">↻ Refresh</button>
+    </div>
+
+    <div class="email-scroll" id="snScroll">
+        <div id="snList"></div>
+        <div class="text-center text-muted small p-3" id="snSentinel">Loading sent emails...</div>
+    </div>
+</div>
+
+<!-- Fallback reader -->
+<div class="sn-overlay" id="snOverlay" hidden>
+    <div class="sn-reader" role="dialog" aria-modal="true">
+        <header>
+            <div><h2 id="snSubject"></h2><div class="sn-meta" id="snMeta"></div></div>
+            <button type="button" id="snClose" aria-label="Close">✕</button>
+        </header>
+        <div class="sn-actions">
+            <button type="button" id="snClose2">Close</button>
+        </div>
+        <div class="sn-body" id="snBody"></div>
+    </div>
+</div>
+
+<script>
+(function () {
+    const API = "{% url 'sent_emails_api' %}";
+    const SYNC = "{% url 'sent_sync_api' %}";
+    const DETAIL = "/email/";
+    const $ = id => document.getElementById(id);
+    const list = $("snList"), scroll = $("snScroll"), sentinel = $("snSentinel");
+    const state = { page: 1, more: true, busy: false, req: 0, shown: 0, total: 0 };
+    let openId = null, timer, syncing = false;
+
+    const csrf = () => {
+        const m = document.cookie.match(/(?:^|; )csrftoken=([^;]*)/);
+        return m ? decodeURIComponent(m[1]) : "";
+    };
+    const say = msg => { if (typeof toast === "function") toast(msg); else alert(msg); };
+
+    function updateCount() {
+        $("snCount").textContent = state.total + " sent";
+        if (!state.shown) sentinel.textContent = "No sent emails found yet.";
+    }
+
+    /* ---------- list ---------- */
+    function addRow(m) {
+        const row = document.createElement("div");
+        row.className = "email-row";
+        row.tabIndex = 0;
+        row.dataset.id = m.id;
+        row.innerHTML = '<span>📤</span><strong class="sender"></strong>'
+            + '<div class="subject"><span class="subj"></span><span class="snip"></span></div>'
+            + '<span class="flag"></span><span class="date"></span>';
+        row.querySelector(".sender").textContent = "To: " + (m.receiver || "Unknown recipient");
+        row.querySelector(".subj").textContent = m.subject || "No Subject";
+        row.querySelector(".snip").textContent = " - " + (m.snippet || "");
+        row.querySelector(".flag").textContent = m.has_attachment ? "📎" : "";
+        row.querySelector(".date").textContent = m.received_at ? new Date(m.received_at).toLocaleDateString() : "";
+        if (m.category) {
+            const chip = document.createElement("span");
+            chip.className = "sn-chip";
+            chip.textContent = m.category + (m.subcategory ? " / " + m.subcategory : "");
+            row.querySelector(".subj").after(chip);
+        }
+        row.addEventListener("click", () => openEmail(m.id));
+        row.addEventListener("keydown", ev => { if (ev.key === "Enter") openEmail(m.id); });
+        list.appendChild(row);
+    }
+
+    async function load(reset) {
+        if (reset) {
+            state.req++; state.page = 1; state.more = true; state.busy = false; state.shown = 0;
+            list.replaceChildren();
+            scroll.scrollTop = 0;
+        }
+        if (state.busy || !state.more) return;
+        state.busy = true;
+        const id = state.req;
+        sentinel.textContent = "Loading sent emails...";
+        try {
+            const p = new URLSearchParams({ page: state.page, sort: $("snSort").value });
+            const q = $("snSearch").value.trim();
+            if (q) p.set("q", q);
+            const res = await fetch(API + "?" + p, { credentials: "same-origin", headers: { "X-Requested-With": "XMLHttpRequest" } });
+            const data = await res.json();
+            if (id !== state.req) return;
+            if (!res.ok || !data.success) throw new Error(data.message || "Unable to load sent emails.");
+            data.emails.forEach(addRow);
+            state.shown += data.emails.length;
+            state.total = data.total;
+            state.more = data.has_more;
+            state.page += 1;
+            sentinel.textContent = state.more ? "Scroll to load more" : (state.shown ? "End of list" : "");
+            updateCount();
+        } catch (err) {
+            if (id === state.req) sentinel.textContent = err.message;
+        } finally {
+            if (id === state.req) state.busy = false;
+        }
+    }
+
+    /* Gmail ke naye sent mails database me laata hai (sirf jo abhi DB me nahi hain) */
+    async function syncSent(silent) {
+        if (syncing) return;
+        syncing = true;
+        const btn = $("snRefresh");
+        btn.disabled = true;
+        try {
+            const res = await fetch(SYNC, {
+                method: "POST", credentials: "same-origin",
+                headers: { "X-CSRFToken": csrf(), "X-Requested-With": "XMLHttpRequest" }
+            });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok || data.success === false) throw new Error(data.message || "Gmail sync failed (HTTP " + res.status + ")");
+            if (data.new > 0) { load(true); if (!silent) say(data.new + " new sent emails added"); }
+            else if (!silent) say("Sent emails are up to date");
+        } catch (err) {
+            if (!silent) say(err.message);
+        } finally {
+            syncing = false;
+            btn.disabled = false;
+        }
+    }
+
+    scroll.addEventListener("scroll", () => {
+        if (scroll.scrollTop + scroll.clientHeight >= scroll.scrollHeight - 150) load(false);
+    });
+    $("snSort").addEventListener("change", () => load(true));
+    $("snRefresh").addEventListener("click", async () => { await syncSent(false); load(true); });
+    $("snSearch").addEventListener("input", () => { clearTimeout(timer); timer = setTimeout(() => load(true), 400); });
+
+    /* ---------- open email ---------- */
+    function openEmail(id) {
+        // Dashboard me shared MailPanel ho to wahi use hota hai (saare actions ke saath)
+        if (window.MailPanel) {
+            window.MailPanel.open(id, { onChange: d => {
+                if (d.action !== "delete") return;
+                const row = list.querySelector('.email-row[data-id="' + id + '"]');
+                if (row) row.remove();
+                state.shown = Math.max(0, state.shown - 1);
+                state.total = Math.max(0, state.total - 1);
+                updateCount();
+            }});
+            return;
+        }
+        openReader(id);
+    }
+
+    /* ---------- fallback reader ---------- */
+    function closeReader() { $("snOverlay").hidden = true; document.body.style.overflow = ""; openId = null; }
+    $("snClose").addEventListener("click", closeReader);
+    $("snClose2").addEventListener("click", closeReader);
+    $("snOverlay").addEventListener("click", e => { if (e.target === $("snOverlay")) closeReader(); });
+    document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("snOverlay").hidden) closeReader(); });
+
+    async function openReader(id) {
+        openId = String(id);
+        $("snOverlay").hidden = false;
+        document.body.style.overflow = "hidden";
+        $("snSubject").textContent = "Loading…";
+        $("snMeta").textContent = "";
+        $("snBody").textContent = "";
+        try {
+            const res = await fetch(DETAIL + id + "/", { credentials: "same-origin", headers: { "X-Requested-With": "XMLHttpRequest" } });
+            const data = await res.json();
+            if (openId !== String(id)) return;
+            if (!res.ok || !data.success) throw new Error(data.message || "Could not load email");
+            const e = data.email;
+            $("snSubject").textContent = e.subject || "No Subject";
+            $("snMeta").textContent = "From: " + (e.sender || "Me") + "  |  To: " + (e.receiver || "—")
+                + (e.cc ? "  |  CC: " + e.cc : "") + (e.received_at ? "  |  " + new Date(e.received_at).toLocaleString() : "");
+            const raw = e.body_html || e.body_text || e.body || "";
+            const isHtml = !!e.body_html || /<(html|body|div|table|p|br|span|a|img|style)\b/i.test(raw);
+            if (isHtml && raw) {
+                const f = document.createElement("iframe");
+                f.title = "Email content";
+                f.setAttribute("sandbox", "allow-same-origin allow-popups allow-popups-to-escape-sandbox");
+                f.addEventListener("load", () => { try { f.style.height = (f.contentDocument.documentElement.scrollHeight + 24) + "px"; } catch (x) {} });
+                f.srcdoc = '<base target="_blank"><style>body{font-family:Arial,sans-serif;font-size:14px;margin:10px;word-wrap:break-word;color:#202124}img{max-width:100%;height:auto}</style>' + raw;
+                $("snBody").replaceChildren(f);
+            } else {
+                const pre = document.createElement("pre");
+                pre.textContent = raw || e.snippet || "No email body available.";
+                $("snBody").replaceChildren(pre);
+            }
+        } catch (err) {
+            $("snSubject").textContent = "Unable to open email";
+            $("snBody").textContent = err.message;
+        }
+    }
+
+    // Pehle database wali list turant dikhao, phir background me Gmail se naye sent mails check karo
+    load(true).then(() => syncSent(true));
+})();
+</script>

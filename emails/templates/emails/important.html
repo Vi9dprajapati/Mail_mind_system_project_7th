@@ -1,0 +1,243 @@
+<!-- Important Emails page: dashboard ke andar fetch hokar load hota hai (starred.html / categorized_emails.html ki tarah). -->
+<style>
+.im-toolbar{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px}
+.im-toolbar input,.im-toolbar select{background:var(--card);color:var(--text);border:1px solid var(--border);border-radius:9px;padding:9px 12px;outline:none}
+.im-toolbar input{flex:1;min-width:200px}
+.im-toolbar button{border:1px solid var(--border);background:var(--card);color:var(--text);border-radius:9px;padding:9px 14px;cursor:pointer}
+.im-toolbar button:hover,.im-toolbar input:focus{border-color:var(--c2,#25F0E5)}
+.im-pin{background:none;border:0;cursor:pointer;font-size:1rem;padding:0;color:inherit}
+.im-chip{background:rgba(14,201,200,.15);border-radius:6px;padding:1px 7px;font-size:.7rem;margin-left:6px}
+.im-chip.ai{background:rgba(168,85,247,.2)}
+
+/* Fallback reader (sirf tab use hota hai jab dashboard me MailPanel nahi hai) */
+.im-overlay{position:fixed;inset:0;z-index:99999;background:rgba(5,10,25,.7);backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center}
+.im-overlay[hidden]{display:none}
+.im-reader{width:min(900px,94vw);height:min(90vh,820px);background:var(--bg,#0a0a0a);color:var(--text);border:1px solid var(--c1,#0EC9C8);border-radius:16px;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 20px 60px #000a}
+.im-reader header{display:flex;justify-content:space-between;gap:12px;padding:16px;border-bottom:1px solid var(--border)}
+.im-reader h2{font-size:1.1rem;margin:0;overflow-wrap:anywhere}
+.im-reader .im-meta{font-size:.78rem;color:var(--muted);margin-top:6px;overflow-wrap:anywhere}
+.im-reader .im-actions{display:flex;gap:8px;padding:10px 16px;border-bottom:1px solid var(--border)}
+.im-reader button{border:1px solid var(--border);background:transparent;color:var(--text);border-radius:8px;padding:7px 12px;cursor:pointer;font-size:.8rem}
+.im-reader button:hover{border-color:var(--c2,#25F0E5)}
+.im-body{flex:1;min-height:0;overflow:auto;padding:16px}
+.im-body iframe{width:100%;min-height:380px;border:1px solid var(--border);border-radius:9px;background:#fff;display:block}
+.im-body pre{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.7;font-family:inherit;margin:0}
+</style>
+
+<div class="box">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <h5 class="fw-bold mb-0">📌 Important Emails</h5>
+        <small class="text-muted" id="imCount"></small>
+    </div>
+
+    <div class="im-toolbar">
+        <input type="search" id="imSearch" placeholder="Search important emails...">
+        <select id="imSort" aria-label="Sort">
+            <option value="newest">Newest first</option>
+            <option value="oldest">Oldest first</option>
+        </select>
+        <button type="button" id="imRefresh">↻ Refresh</button>
+    </div>
+
+    <div class="email-scroll" id="imScroll">
+        <div id="imList"></div>
+        <div class="text-center text-muted small p-3" id="imSentinel">Loading important emails...</div>
+    </div>
+</div>
+
+<!-- Fallback reader -->
+<div class="im-overlay" id="imOverlay" hidden>
+    <div class="im-reader" role="dialog" aria-modal="true">
+        <header>
+            <div><h2 id="imSubject"></h2><div class="im-meta" id="imMeta"></div></div>
+            <button type="button" id="imClose" aria-label="Close">✕</button>
+        </header>
+        <div class="im-actions">
+            <button type="button" id="imUnmark">Unmark important</button>
+            <button type="button" id="imClose2">Close</button>
+        </div>
+        <div class="im-body" id="imBody"></div>
+    </div>
+</div>
+
+<script>
+(function () {
+    const API = "{% url 'important_emails_api' %}";
+    const DETAIL = "/email/";
+    const $ = id => document.getElementById(id);
+    const list = $("imList"), scroll = $("imScroll"), sentinel = $("imSentinel");
+    const state = { page: 1, more: true, busy: false, req: 0, shown: 0, total: 0 };
+    let openId = null, timer;
+
+    const csrf = () => {
+        const m = document.cookie.match(/(?:^|; )csrftoken=([^;]*)/);
+        return m ? decodeURIComponent(m[1]) : "";
+    };
+    const say = msg => { if (typeof toast === "function") toast(msg); else alert(msg); };
+
+    function updateCount() {
+        $("imCount").textContent = state.total + " important";
+        if (!state.shown) sentinel.textContent = "No important emails yet.";
+        if (typeof window.refreshCounts === "function") window.refreshCounts();
+    }
+
+    /* ---------- list ---------- */
+    function addRow(m) {
+        const row = document.createElement("div");
+        row.className = "email-row";
+        row.tabIndex = 0;
+        row.dataset.id = m.id;
+        const cls = m.is_read ? "" : " unread";
+        row.innerHTML = '<button type="button" class="im-pin" title="Unmark important">📌</button>'
+            + '<strong class="sender' + cls + '"></strong>'
+            + '<div class="subject' + cls + '"><span class="subj"></span><span class="snip"></span></div>'
+            + '<span class="flag"></span><span class="date"></span>';
+        row.querySelector(".sender").textContent = m.sender || "Unknown sender";
+        row.querySelector(".subj").textContent = m.subject || "No Subject";
+        row.querySelector(".snip").textContent = " - " + (m.snippet || "");
+        row.querySelector(".flag").textContent = m.is_starred ? "⭐" : "";
+        row.querySelector(".date").textContent = m.received_at ? new Date(m.received_at).toLocaleDateString() : "";
+        let anchor = row.querySelector(".subj");
+        if (m.ai_only) {
+            const ai = document.createElement("span");
+            ai.className = "im-chip ai"; ai.textContent = "AI";
+            anchor.after(ai); anchor = ai;
+        }
+        if (m.category) {
+            const chip = document.createElement("span");
+            chip.className = "im-chip";
+            chip.textContent = m.category + (m.subcategory ? " / " + m.subcategory : "");
+            anchor.after(chip);
+        }
+        row.querySelector(".im-pin").addEventListener("click", ev => { ev.stopPropagation(); unmark(m.id); });
+        row.addEventListener("click", () => openEmail(m.id));
+        row.addEventListener("keydown", ev => { if (ev.key === "Enter") openEmail(m.id); });
+        list.appendChild(row);
+    }
+
+    async function load(reset) {
+        if (reset) {
+            state.req++; state.page = 1; state.more = true; state.busy = false; state.shown = 0;
+            list.replaceChildren();
+            scroll.scrollTop = 0;
+        }
+        if (state.busy || !state.more) return;
+        state.busy = true;
+        const id = state.req;
+        sentinel.textContent = "Loading important emails...";
+        try {
+            const p = new URLSearchParams({ page: state.page, sort: $("imSort").value });
+            const q = $("imSearch").value.trim();
+            if (q) p.set("q", q);
+            const res = await fetch(API + "?" + p, { credentials: "same-origin", headers: { "X-Requested-With": "XMLHttpRequest" } });
+            const data = await res.json();
+            if (id !== state.req) return;
+            if (!res.ok || !data.success) throw new Error(data.message || "Unable to load important emails.");
+            data.emails.forEach(addRow);
+            state.shown += data.emails.length;
+            state.total = data.total;
+            state.more = data.has_more;
+            state.page += 1;
+            sentinel.textContent = state.more ? "Scroll to load more" : (state.shown ? "End of list" : "");
+            updateCount();
+        } catch (err) {
+            if (id === state.req) sentinel.textContent = err.message;
+        } finally {
+            if (id === state.req) state.busy = false;
+        }
+    }
+
+    scroll.addEventListener("scroll", () => {
+        if (scroll.scrollTop + scroll.clientHeight >= scroll.scrollHeight - 150) load(false);
+    });
+    $("imSort").addEventListener("change", () => load(true));
+    $("imRefresh").addEventListener("click", () => load(true));
+    $("imSearch").addEventListener("input", () => { clearTimeout(timer); timer = setTimeout(() => load(true), 400); });
+
+    /* ---------- unmark important (Gmail + database, AI-important bhi hatata hai) ---------- */
+    async function unmark(id) {
+        try {
+            const res = await fetch(DETAIL + id + "/unimportant/", {
+                method: "POST", credentials: "same-origin",
+                headers: { "X-CSRFToken": csrf(), "X-Requested-With": "XMLHttpRequest" }
+            });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok || data.success === false) throw new Error(data.message || "Could not unmark (HTTP " + res.status + ")");
+            removeRow(id);
+            say("Removed from Important");
+        } catch (err) { say(err.message); }
+    }
+
+    function removeRow(id) {
+        const row = list.querySelector('.email-row[data-id="' + id + '"]');
+        if (row) row.remove();
+        state.shown = Math.max(0, state.shown - 1);
+        state.total = Math.max(0, state.total - 1);
+        updateCount();
+        if (openId === String(id)) closeReader();
+    }
+
+    /* ---------- open email ---------- */
+    function openEmail(id) {
+        // Dashboard me shared MailPanel ho to wahi use hota hai (saare actions ke saath)
+        if (window.MailPanel) {
+            window.MailPanel.open(id, { onChange: d => {
+                const e = d.email;
+                if (d.action === "delete" || e.is_important === false) { removeRow(id); return; }
+                const row = list.querySelector('.email-row[data-id="' + id + '"]');
+                if (row) row.querySelectorAll(".sender,.subject").forEach(n => n.classList.toggle("unread", !e.is_read));
+            }});
+            return;
+        }
+        openReader(id);
+    }
+
+    /* ---------- fallback reader ---------- */
+    function closeReader() { $("imOverlay").hidden = true; document.body.style.overflow = ""; openId = null; }
+    $("imClose").addEventListener("click", closeReader);
+    $("imClose2").addEventListener("click", closeReader);
+    $("imOverlay").addEventListener("click", e => { if (e.target === $("imOverlay")) closeReader(); });
+    document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("imOverlay").hidden) closeReader(); });
+    $("imUnmark").addEventListener("click", () => { if (openId) unmark(openId); });
+
+    async function openReader(id) {
+        openId = String(id);
+        $("imOverlay").hidden = false;
+        document.body.style.overflow = "hidden";
+        $("imSubject").textContent = "Loading…";
+        $("imMeta").textContent = "";
+        $("imBody").textContent = "";
+        try {
+            const res = await fetch(DETAIL + id + "/", { credentials: "same-origin", headers: { "X-Requested-With": "XMLHttpRequest" } });
+            const data = await res.json();
+            if (openId !== String(id)) return;
+            if (!res.ok || !data.success) throw new Error(data.message || "Could not load email");
+            const e = data.email;
+            $("imSubject").textContent = e.subject || "No Subject";
+            $("imMeta").textContent = "From: " + (e.sender || "Unknown") + "  |  To: " + (e.receiver || "—")
+                + (e.cc ? "  |  CC: " + e.cc : "") + (e.received_at ? "  |  " + new Date(e.received_at).toLocaleString() : "");
+            const raw = e.body_html || e.body_text || e.body || "";
+            const isHtml = !!e.body_html || /<(html|body|div|table|p|br|span|a|img|style)\b/i.test(raw);
+            if (isHtml && raw) {
+                const f = document.createElement("iframe");
+                f.title = "Email content";
+                f.setAttribute("sandbox", "allow-same-origin allow-popups allow-popups-to-escape-sandbox");
+                f.addEventListener("load", () => { try { f.style.height = (f.contentDocument.documentElement.scrollHeight + 24) + "px"; } catch (x) {} });
+                f.srcdoc = '<base target="_blank"><style>body{font-family:Arial,sans-serif;font-size:14px;margin:10px;word-wrap:break-word;color:#202124}img{max-width:100%;height:auto}</style>' + raw;
+                $("imBody").replaceChildren(f);
+            } else {
+                const pre = document.createElement("pre");
+                pre.textContent = raw || e.snippet || "No email body available.";
+                $("imBody").replaceChildren(pre);
+            }
+            const row = list.querySelector('.email-row[data-id="' + id + '"]');
+            if (row) row.querySelectorAll(".sender,.subject").forEach(n => n.classList.remove("unread"));
+        } catch (err) {
+            $("imSubject").textContent = "Unable to open email";
+            $("imBody").textContent = err.message;
+        }
+    }
+
+    load(true);
+})();
+</script>

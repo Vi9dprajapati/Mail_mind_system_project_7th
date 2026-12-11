@@ -1,0 +1,348 @@
+{% load static %}
+{% csrf_token %}
+
+<style>
+    .dr-scope { --dr-border: rgba(14,201,200,.28); --dr-hover: rgba(14,201,200,.10); }
+    .dr-scope .dr-head {
+        display:flex; flex-wrap:wrap; gap:10px; align-items:center;
+        justify-content:space-between; margin-bottom:14px;
+    }
+    .dr-scope .dr-head h4 { margin:0; font-weight:800; }
+    .dr-scope .dr-toolbar {
+        display:flex; flex-wrap:wrap; gap:8px; margin-bottom:12px;
+    }
+    .dr-scope .dr-toolbar .form-control,
+    .dr-scope .dr-toolbar .form-select { min-width:160px; }
+    .dr-scope .dr-list {
+        border:1px solid var(--dr-border); border-radius:12px;
+        overflow:hidden; background:transparent;
+    }
+    .dr-scope .dr-row {
+        display:grid;
+        grid-template-columns: 1fr 110px 90px;
+        gap:10px; align-items:center;
+        padding:.7rem .9rem; cursor:pointer;
+        border-bottom:1px solid var(--dr-border);
+        transition:background .15s;
+    }
+    .dr-scope .dr-row:last-child { border-bottom:0; }
+    .dr-scope .dr-row:hover { background:var(--dr-hover); }
+
+    .dr-scope .dr-main { min-width:0; }
+    .dr-scope .dr-to {
+        font-weight:700; font-size:.86rem;
+        white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+    }
+    .dr-scope .dr-sub {
+        font-size:.85rem; color:var(--muted);
+        white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+    }
+    .dr-scope .dr-snip {
+        font-size:.78rem; color:var(--muted);
+        white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+    }
+    .dr-scope .dr-date {
+        text-align:right; font-size:.74rem; color:var(--muted);
+    }
+    .dr-scope .dr-actions {
+        display:flex; gap:6px; justify-content:flex-end;
+    }
+    .dr-scope .dr-empty {
+        text-align:center; padding:2.5rem 1rem; color:var(--muted);
+    }
+    .dr-scope .dr-badge {
+        display:inline-block; padding:.15rem .5rem; border-radius:6px;
+        background:rgba(14,201,200,.18); font-size:.7rem;
+        color:var(--c1); margin-left:6px;
+    }
+    .dr-scope .dr-loading {
+        text-align:center; padding:1rem; color:var(--muted); font-size:.85rem;
+    }
+    @media (max-width:640px) {
+        .dr-scope .dr-row { grid-template-columns: 1fr 70px; }
+        .dr-scope .dr-actions { grid-column: 2; }
+        .dr-scope .dr-date { display:none; }
+    }
+</style>
+
+<div class="dr-scope">
+    <div class="box">
+        <div class="dr-head">
+            <div>
+                <h4><i class="fas fa-file-pen me-2"></i>Drafts</h4>
+                <small class="text-muted" id="draftCount">0 drafts</small>
+            </div>
+            <button class="btn btn-main btn-sm" id="btnDraftSync">
+                <span class="spinner-border spinner-border-sm d-none" id="draftSyncSpin"></span>
+                <i class="fas fa-rotate me-1"></i>Sync from Gmail
+            </button>
+        </div>
+
+        <div class="dr-toolbar">
+            <input type="search" class="form-control form-control-sm" id="draftSearch" placeholder="Search drafts (to, subject, body)...">
+            <select class="form-select form-select-sm" id="draftSort">
+                <option value="newest">Newest First</option>
+                <option value="oldest">Oldest First</option>
+            </select>
+            <button class="btn btn-main btn-sm" id="btnDraftSearch">
+                <i class="fas fa-search me-1"></i>Search
+            </button>
+            <button class="btn btn-outline-secondary btn-sm" id="btnDraftReset">Reset</button>
+        </div>
+
+        <div class="dr-list" id="draftListContainer">
+            <div class="dr-loading">Loading drafts...</div>
+        </div>
+
+        <div class="text-center py-2">
+            <button class="btn btn-outline-info btn-sm d-none" id="btnDraftMore">Load more</button>
+        </div>
+    </div>
+</div>
+
+<script>
+(function () {
+    const listEl    = document.getElementById("draftListContainer");
+    const moreBtn   = document.getElementById("btnDraftMore");
+    const countEl   = document.getElementById("draftCount");
+    const searchEl  = document.getElementById("draftSearch");
+    const sortEl    = document.getElementById("draftSort");
+    const syncBtn   = document.getElementById("btnDraftSync");
+    const syncSpin  = document.getElementById("draftSyncSpin");
+
+    const API_LIST  = "/drafts-emails/data/";
+    const API_SYNC  = "/drafts-emails/sync/";
+    const API_DELETE = (id) => `/email/${id}/delete-draft/`;
+
+    let page = 1;
+    let loading = false;
+    let hasMore = false;
+    let query = "";
+    let sort = "newest";
+
+    // CSRF token (dashboard page se)
+    function getCookie(name) {
+        const v = document.cookie.match('(^|;)\\s*' + name + '\\s*=\\s*([^;]+)');
+        return v ? v.pop() : '';
+    }
+    const CSRF = getCookie('csrftoken');
+
+    function fmtDate(iso) {
+        if (!iso) return "";
+        const d = new Date(iso);
+        if (isNaN(d)) return "";
+        const now = new Date();
+        const sameDay = d.toDateString() === now.toDateString();
+        if (sameDay) return d.toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'});
+        const sameYear = d.getFullYear() === now.getFullYear();
+        return d.toLocaleDateString([], {
+            day: '2-digit',
+            month: 'short',
+            year: sameYear ? undefined : 'numeric',
+        });
+    }
+
+    function esc(s) {
+        return String(s || "").replace(/[&<>"']/g, m => ({
+            "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
+        }[m]));
+    }
+
+    function renderRow(e) {
+        const subj = esc(e.subject || "(No Subject)");
+        const cat  = e.category ? `<span class="dr-badge">${esc(e.category)}${e.subcategory ? " / " + esc(e.subcategory) : ""}</span>` : "";
+        return `
+            <div class="dr-row" data-id="${e.id}">
+                <div class="dr-main">
+                    <div class="dr-to">To: ${esc(e.receiver || "(no recipient)")} ${cat}</div>
+                    <div class="dr-sub">${subj}</div>
+                    <div class="dr-snip">${esc(e.snippet || "")}</div>
+                </div>
+                <div class="dr-date">${fmtDate(e.received_at)}</div>
+                <div class="dr-actions">
+                    <button class="btn btn-sm btn-outline-info dr-open" title="Open"><i class="fas fa-pen"></i></button>
+                    <button class="btn btn-sm btn-outline-danger dr-del" title="Delete"><i class="fas fa-trash"></i></button>
+                </div>
+            </div>
+        `;
+    }
+
+    async function loadDrafts(reset) {
+        if (loading) return;
+        loading = true;
+
+        if (reset) {
+            page = 1;
+            listEl.innerHTML = '<div class="dr-loading">Loading drafts...</div>';
+        }
+
+        try {
+            const params = new URLSearchParams({
+                page: page,
+                sort: sort,
+                q: query,
+            });
+            const res = await fetch(`${API_LIST}?${params.toString()}`, {
+                headers: { "X-Requested-With": "XMLHttpRequest" }
+            });
+            const data = await res.json();
+
+            if (!data.success) {
+                listEl.innerHTML = `<div class="dr-empty">${esc(data.message || "Could not load drafts")}</div>`;
+                moreBtn.classList.add("d-none");
+                return;
+            }
+
+            if (reset) listEl.innerHTML = "";
+
+            if (data.emails.length === 0) {
+                if (reset) {
+                    listEl.innerHTML = `<div class="dr-empty">
+                        <i class="fas fa-file-pen fa-2x mb-2"></i>
+                        <div>No drafts yet.</div>
+                        <small>Create a draft in Gmail and click <b>Sync from Gmail</b>.</small>
+                    </div>`;
+                }
+                moreBtn.classList.add("d-none");
+            } else {
+                listEl.insertAdjacentHTML("beforeend", data.emails.map(renderRow).join(""));
+                hasMore = data.has_more;
+                moreBtn.classList.toggle("d-none", !hasMore);
+            }
+
+            countEl.textContent = `${data.total} draft${data.total === 1 ? "" : "s"}`;
+        } catch (err) {
+            listEl.innerHTML = `<div class="dr-empty">Error: ${esc(err.message)}</div>`;
+            moreBtn.classList.add("d-none");
+        } finally {
+            loading = false;
+        }
+    }
+
+    // Open email viewer (dashboard ka existing offcanvas reuse)
+    function openDraft(id) {
+        if (typeof window.openEmailViewer === "function") {
+            window.openEmailViewer(id);
+            return;
+        }
+        // Fallback: detail fetch karke offcanvas me dikhao
+        const panel = document.getElementById("emailPanel");
+        const content = document.getElementById("emailViewContent");
+        if (!panel || !content || !window.bootstrap) {
+            window.location.href = `/email/${id}/`;
+            return;
+        }
+        content.innerHTML = '<div class="text-center text-muted py-5">Loading...</div>';
+        bootstrap.Offcanvas.getOrCreateInstance(panel).show();
+
+        fetch(`/email/${id}/`).then(r => r.json()).then(data => {
+            if (!data.success) {
+                content.innerHTML = `<div class="text-danger p-3">${esc(data.message || "Error")}</div>`;
+                return;
+            }
+            const e = data.email;
+            content.innerHTML = `
+                <h5 class="mb-2">${esc(e.subject || "(No Subject)")}</h5>
+                <div class="small text-muted mb-2">
+                    From: ${esc(e.sender || "")}<br>
+                    To: ${esc(e.receiver || "")}
+                </div>
+                <hr>
+                <div class="email-text">${esc(e.body_text || e.snippet || "")}</div>
+            `;
+        }).catch(err => {
+            content.innerHTML = `<div class="text-danger p-3">${esc(err.message)}</div>`;
+        });
+    }
+
+    async function deleteDraft(id, rowEl) {
+        if (!confirm("Delete this draft permanently?")) return;
+        try {
+            const res = await fetch(API_DELETE(id), {
+                method: "POST",
+                headers: {
+                    "X-CSRFToken": CSRF,
+                    "X-Requested-With": "XMLHttpRequest",
+                },
+            });
+            const data = await res.json();
+            if (!data.success) {
+                alert(data.message || "Delete failed");
+                return;
+            }
+            rowEl.remove();
+            // Refresh count via reload
+            loadDrafts(true);
+        } catch (err) {
+            alert("Error: " + err.message);
+        }
+    }
+
+    // --- Events ---
+    listEl.addEventListener("click", (ev) => {
+        const delBtn  = ev.target.closest(".dr-del");
+        const openBtn = ev.target.closest(".dr-open");
+        const row     = ev.target.closest(".dr-row");
+        if (!row) return;
+        const id = row.dataset.id;
+
+        if (delBtn) { ev.stopPropagation(); deleteDraft(id, row); return; }
+        if (openBtn || row) { openDraft(id); }
+    });
+
+    moreBtn.addEventListener("click", () => {
+        if (!hasMore || loading) return;
+        page += 1;
+        loadDrafts(false);
+    });
+
+    document.getElementById("btnDraftSearch").addEventListener("click", () => {
+        query = searchEl.value.trim();
+        sort = sortEl.value;
+        loadDrafts(true);
+    });
+
+    searchEl.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") {
+            e.preventDefault();
+            document.getElementById("btnDraftSearch").click();
+        }
+    });
+
+    document.getElementById("btnDraftReset").addEventListener("click", () => {
+        searchEl.value = "";
+        sortEl.value = "newest";
+        query = "";
+        sort = "newest";
+        loadDrafts(true);
+    });
+
+    syncBtn.addEventListener("click", async () => {
+        syncBtn.disabled = true;
+        syncSpin.classList.remove("d-none");
+        try {
+            const res = await fetch(API_SYNC, {
+                method: "POST",
+                headers: {
+                    "X-CSRFToken": CSRF,
+                    "X-Requested-With": "XMLHttpRequest",
+                },
+            });
+            const data = await res.json();
+            if (!data.success) {
+                alert(data.message || "Sync failed");
+            } else {
+                await loadDrafts(true);
+            }
+        } catch (err) {
+            alert("Sync error: " + err.message);
+        } finally {
+            syncBtn.disabled = false;
+            syncSpin.classList.add("d-none");
+        }
+    });
+
+    // Initial load
+    loadDrafts(true);
+})();
+</script>

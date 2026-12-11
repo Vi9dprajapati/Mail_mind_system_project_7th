@@ -1,0 +1,240 @@
+<!-- Starred Emails page: dashboard ke andar fetch hokar load hota hai (categorized_emails.html ki tarah).
+     Dashboard ki classes (.box, .email-row, .email-scroll) use hoti hain. -->
+<style>
+.st-toolbar{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px}
+.st-toolbar input,.st-toolbar select{background:var(--card);color:var(--text);border:1px solid var(--border);border-radius:9px;padding:9px 12px;outline:none}
+.st-toolbar input{flex:1;min-width:200px}
+.st-toolbar button{border:1px solid var(--border);background:var(--card);color:var(--text);border-radius:9px;padding:9px 14px;cursor:pointer}
+.st-toolbar button:hover,.st-toolbar input:focus{border-color:var(--c2,#25F0E5)}
+.st-star{background:none;border:0;cursor:pointer;font-size:1rem;padding:0;color:inherit}
+.st-chip{background:rgba(14,201,200,.15);border-radius:6px;padding:1px 7px;font-size:.7rem;margin-left:6px}
+
+/* Fallback reader (sirf tab use hota hai jab dashboard me MailPanel nahi hai) */
+.st-overlay{position:fixed;inset:0;z-index:99999;background:rgba(5,10,25,.7);backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center}
+.st-overlay[hidden]{display:none}
+.st-reader{width:min(900px,94vw);height:min(90vh,820px);background:var(--bg,#0a0a0a);color:var(--text);border:1px solid var(--c1,#0EC9C8);border-radius:16px;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 20px 60px #000a}
+.st-reader header{display:flex;justify-content:space-between;gap:12px;padding:16px;border-bottom:1px solid var(--border)}
+.st-reader h2{font-size:1.1rem;margin:0;overflow-wrap:anywhere}
+.st-reader .st-meta{font-size:.78rem;color:var(--muted);margin-top:6px;overflow-wrap:anywhere}
+.st-reader .st-actions{display:flex;gap:8px;padding:10px 16px;border-bottom:1px solid var(--border)}
+.st-reader button{border:1px solid var(--border);background:transparent;color:var(--text);border-radius:8px;padding:7px 12px;cursor:pointer;font-size:.8rem}
+.st-reader button:hover{border-color:var(--c2,#25F0E5)}
+.st-body{flex:1;min-height:0;overflow:auto;padding:16px}
+.st-body iframe{width:100%;min-height:380px;border:1px solid var(--border);border-radius:9px;background:#fff;display:block}
+.st-body pre{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.7;font-family:inherit;margin:0}
+</style>
+
+<div class="box">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <h5 class="fw-bold mb-0">⭐ Starred Emails</h5>
+        <small class="text-muted" id="stCount"></small>
+    </div>
+
+    <div class="st-toolbar">
+        <input type="search" id="stSearch" placeholder="Search starred emails...">
+        <select id="stSort" aria-label="Sort">
+            <option value="newest">Newest first</option>
+            <option value="oldest">Oldest first</option>
+        </select>
+        <button type="button" id="stRefresh">↻ Refresh</button>
+    </div>
+
+    <div class="email-scroll" id="stScroll">
+        <div id="stList"></div>
+        <div class="text-center text-muted small p-3" id="stSentinel">Loading starred emails...</div>
+    </div>
+</div>
+
+<!-- Fallback reader -->
+<div class="st-overlay" id="stOverlay" hidden>
+    <div class="st-reader" role="dialog" aria-modal="true">
+        <header>
+            <div><h2 id="stSubject"></h2><div class="st-meta" id="stMeta"></div></div>
+            <button type="button" id="stClose" aria-label="Close">✕</button>
+        </header>
+        <div class="st-actions">
+            <button type="button" id="stUnstar">★ Unstar</button>
+            <button type="button" id="stClose2">Close</button>
+        </div>
+        <div class="st-body" id="stBody"></div>
+    </div>
+</div>
+
+<script>
+(function () {
+    const API = "{% url 'starred_emails_api' %}";
+    const DETAIL = "/email/";
+    const $ = id => document.getElementById(id);
+    const list = $("stList"), scroll = $("stScroll"), sentinel = $("stSentinel");
+    const state = { page: 1, more: true, busy: false, req: 0, shown: 0, total: 0 };
+    let openId = null, timer;
+
+    const csrf = () => {
+        const m = document.cookie.match(/(?:^|; )csrftoken=([^;]*)/);
+        return m ? decodeURIComponent(m[1]) : "";
+    };
+    const say = msg => { if (typeof toast === "function") toast(msg); else alert(msg); };
+
+    function updateCount() {
+        $("stCount").textContent = state.total + " starred";
+        if (!state.shown) sentinel.textContent = "No starred emails yet. Star an email to see it here.";
+        // Dashboard ke badge/count agar maujood ho to unhe bhi update karo
+        if (typeof window.refreshCounts === "function") window.refreshCounts();
+    }
+
+    /* ---------- list ---------- */
+    function addRow(m) {
+        const row = document.createElement("div");
+        row.className = "email-row";
+        row.tabIndex = 0;
+        row.dataset.id = m.id;
+        const cls = m.is_read ? "" : " unread";
+        row.innerHTML = '<button type="button" class="st-star" title="Unstar">⭐</button>'
+            + '<strong class="sender' + cls + '"></strong>'
+            + '<div class="subject' + cls + '"><span class="subj"></span><span class="snip"></span></div>'
+            + '<span class="flag"></span><span class="date"></span>';
+        row.querySelector(".sender").textContent = m.sender || "Unknown sender";
+        row.querySelector(".subj").textContent = m.subject || "No Subject";
+        row.querySelector(".snip").textContent = " - " + (m.snippet || "");
+        row.querySelector(".flag").textContent = m.is_important ? "📌" : "";
+        row.querySelector(".date").textContent = m.received_at ? new Date(m.received_at).toLocaleDateString() : "";
+        if (m.category) {
+            const chip = document.createElement("span");
+            chip.className = "st-chip";
+            chip.textContent = m.category + (m.subcategory ? " / " + m.subcategory : "");
+            row.querySelector(".subj").after(chip);
+        }
+        row.querySelector(".st-star").addEventListener("click", ev => { ev.stopPropagation(); unstar(m.id); });
+        row.addEventListener("click", () => openEmail(m.id));
+        row.addEventListener("keydown", ev => { if (ev.key === "Enter") openEmail(m.id); });
+        list.appendChild(row);
+    }
+
+    async function load(reset) {
+        if (reset) {
+            state.req++; state.page = 1; state.more = true; state.busy = false; state.shown = 0;
+            list.replaceChildren();
+            scroll.scrollTop = 0;
+        }
+        if (state.busy || !state.more) return;
+        state.busy = true;
+        const id = state.req;
+        sentinel.textContent = "Loading starred emails...";
+        try {
+            const p = new URLSearchParams({ page: state.page, sort: $("stSort").value });
+            const q = $("stSearch").value.trim();
+            if (q) p.set("q", q);
+            const res = await fetch(API + "?" + p, { credentials: "same-origin", headers: { "X-Requested-With": "XMLHttpRequest" } });
+            const data = await res.json();
+            if (id !== state.req) return;
+            if (!res.ok || !data.success) throw new Error(data.message || "Unable to load starred emails.");
+            data.emails.forEach(addRow);
+            state.shown += data.emails.length;
+            state.total = data.total;
+            state.more = data.has_more;
+            state.page += 1;
+            sentinel.textContent = state.more ? "Scroll to load more" : (state.shown ? "End of list" : "");
+            updateCount();
+        } catch (err) {
+            if (id === state.req) sentinel.textContent = err.message;
+        } finally {
+            if (id === state.req) state.busy = false;
+        }
+    }
+
+    scroll.addEventListener("scroll", () => {
+        if (scroll.scrollTop + scroll.clientHeight >= scroll.scrollHeight - 150) load(false);
+    });
+    $("stSort").addEventListener("change", () => load(true));
+    $("stRefresh").addEventListener("click", () => load(true));
+    $("stSearch").addEventListener("input", () => { clearTimeout(timer); timer = setTimeout(() => load(true), 400); });
+
+    /* ---------- unstar (Gmail + database dono me) ---------- */
+    async function unstar(id) {
+        try {
+            const fd = new FormData();
+            fd.append("action", "star");   // existing email_action_api toggle karta hai
+            const res = await fetch(DETAIL + id + "/action/", {
+                method: "POST", credentials: "same-origin",
+                headers: { "X-CSRFToken": csrf(), "X-Requested-With": "XMLHttpRequest" }, body: fd
+            });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok || data.success === false) throw new Error(data.message || "Could not unstar (HTTP " + res.status + ")");
+            removeRow(id);
+            say("Star removed");
+        } catch (err) { say(err.message); }
+    }
+
+    function removeRow(id) {
+        const row = list.querySelector('.email-row[data-id="' + id + '"]');
+        if (row) row.remove();
+        state.shown = Math.max(0, state.shown - 1);
+        state.total = Math.max(0, state.total - 1);
+        updateCount();
+        if (openId === String(id)) closeReader();
+    }
+
+    /* ---------- open email ---------- */
+    function openEmail(id) {
+        // Agar dashboard me shared MailPanel hai to wahi use hota hai (saare actions ke saath)
+        if (window.MailPanel) {
+            window.MailPanel.open(id, { onChange: d => {
+                const e = d.email;
+                if (d.action === "delete" || e.is_starred === false) { removeRow(id); return; }
+                const row = list.querySelector('.email-row[data-id="' + id + '"]');
+                if (row) row.querySelectorAll(".sender,.subject").forEach(n => n.classList.toggle("unread", !e.is_read));
+            }});
+            return;
+        }
+        openReader(id);
+    }
+
+    /* ---------- fallback reader ---------- */
+    function closeReader() { $("stOverlay").hidden = true; document.body.style.overflow = ""; openId = null; }
+    $("stClose").addEventListener("click", closeReader);
+    $("stClose2").addEventListener("click", closeReader);
+    $("stOverlay").addEventListener("click", e => { if (e.target === $("stOverlay")) closeReader(); });
+    document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("stOverlay").hidden) closeReader(); });
+    $("stUnstar").addEventListener("click", () => { if (openId) unstar(openId); });
+
+    async function openReader(id) {
+        openId = String(id);
+        $("stOverlay").hidden = false;
+        document.body.style.overflow = "hidden";
+        $("stSubject").textContent = "Loading…";
+        $("stMeta").textContent = "";
+        $("stBody").textContent = "";
+        try {
+            const res = await fetch(DETAIL + id + "/", { credentials: "same-origin", headers: { "X-Requested-With": "XMLHttpRequest" } });
+            const data = await res.json();
+            if (openId !== String(id)) return;
+            if (!res.ok || !data.success) throw new Error(data.message || "Could not load email");
+            const e = data.email;
+            $("stSubject").textContent = e.subject || "No Subject";
+            $("stMeta").textContent = "From: " + (e.sender || "Unknown") + "  |  To: " + (e.receiver || "—")
+                + (e.cc ? "  |  CC: " + e.cc : "") + (e.received_at ? "  |  " + new Date(e.received_at).toLocaleString() : "");
+            const raw = e.body_html || e.body_text || e.body || "";
+            const isHtml = !!e.body_html || /<(html|body|div|table|p|br|span|a|img|style)\b/i.test(raw);
+            if (isHtml && raw) {
+                const f = document.createElement("iframe");
+                f.title = "Email content";
+                f.setAttribute("sandbox", "allow-same-origin allow-popups allow-popups-to-escape-sandbox");
+                f.addEventListener("load", () => { try { f.style.height = (f.contentDocument.documentElement.scrollHeight + 24) + "px"; } catch (x) {} });
+                f.srcdoc = '<base target="_blank"><style>body{font-family:Arial,sans-serif;font-size:14px;margin:10px;word-wrap:break-word;color:#202124}img{max-width:100%;height:auto}</style>' + raw;
+                $("stBody").replaceChildren(f);
+            } else {
+                const pre = document.createElement("pre");
+                pre.textContent = raw || e.snippet || "No email body available.";
+                $("stBody").replaceChildren(pre);
+            }
+            const row = list.querySelector('.email-row[data-id="' + id + '"]');
+            if (row) row.querySelectorAll(".sender,.subject").forEach(n => n.classList.remove("unread"));
+        } catch (err) {
+            $("stSubject").textContent = "Unable to open email";
+            $("stBody").textContent = err.message;
+        }
+    }
+
+    load(true);
+})();
+</script>

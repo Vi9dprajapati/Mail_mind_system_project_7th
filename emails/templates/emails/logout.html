@@ -1,0 +1,143 @@
+{% load static %}
+{% csrf_token %}
+
+<style>
+    .lo-scope {
+        display:flex; align-items:center; justify-content:center;
+        min-height:60vh; padding:1rem;
+    }
+    .lo-card {
+        max-width:440px; width:100%;
+        padding:2rem 1.75rem;
+        border:1px solid rgba(14,201,200,.28);
+        border-radius:16px;
+        text-align:center;
+        background:var(--card);
+        box-shadow:0 6px 24px rgba(14,201,200,.15);
+    }
+    .lo-icon {
+        width:72px; height:72px; border-radius:50%;
+        display:inline-flex; align-items:center; justify-content:center;
+        font-size:1.8rem; color:#fff;
+        background:linear-gradient(135deg, var(--c1), var(--c2));
+        box-shadow:0 6px 24px rgba(14,201,200,.35);
+        margin-bottom:1rem;
+    }
+    .lo-title {
+        font-size:1.25rem; font-weight:800; margin:0 0 .5rem;
+    }
+    .lo-sub {
+        color:var(--muted); font-size:.9rem; margin:0 0 1.5rem;
+        line-height:1.55;
+    }
+    .lo-user {
+        display:inline-flex; align-items:center; gap:8px;
+        padding:.4rem .85rem; border-radius:10px;
+        background:rgba(14,201,200,.1);
+        font-size:.85rem; margin-bottom:1.25rem;
+        max-width:100%;
+    }
+    .lo-user .avatar {
+        width:26px; height:26px; border-radius:50%;
+        background:linear-gradient(135deg, var(--c1), var(--c2));
+        display:inline-flex; align-items:center; justify-content:center;
+        font-weight:800; color:#fff; font-size:.75rem;
+        flex-shrink:0;
+    }
+    .lo-user .email {
+        white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+    }
+    .lo-actions {
+        display:flex; gap:10px; justify-content:center; flex-wrap:wrap;
+    }
+    .lo-actions .btn { min-width:130px; }
+    .lo-alert {
+        padding:.6rem .85rem; border-radius:8px; font-size:.82rem;
+        margin-bottom:1rem; display:none;
+    }
+    .lo-alert.err { display:block; background:rgba(239,68,68,.15); color:#ef4444; }
+    .lo-spin { display:none; }
+</style>
+
+<div class="lo-scope">
+    <div class="lo-card">
+        <div class="lo-icon"><i class="fas fa-right-from-bracket"></i></div>
+        <h3 class="lo-title">Log out of MailMind AI?</h3>
+        <p class="lo-sub">
+            You'll be signed out of your Gmail session on this device.
+            You can sign back in anytime.
+        </p>
+
+        <div class="lo-user">
+            <span class="avatar">{{ user.first_name|first|upper|default:"U" }}</span>
+            <span class="email">{{ user.email|default:user.username }}</span>
+        </div>
+
+        <div class="lo-alert" id="loAlert"></div>
+
+        <div class="lo-actions">
+            <a href="{% url 'dashboard' %}" class="btn btn-outline-secondary" id="loCancel">
+                <i class="fas fa-arrow-left me-1"></i>Cancel
+            </a>
+            <button class="btn btn-main" id="loConfirmBtn">
+                <span class="spinner-border spinner-border-sm lo-spin" id="loSpin"></span>
+                <i class="fas fa-right-from-bracket me-1"></i>Yes, Log Out
+            </button>
+        </div>
+    </div>
+</div>
+
+<script>
+(function () {
+    const API_LOGOUT = "{% url 'logout_confirm_api' %}";
+    const btn      = document.getElementById("loConfirmBtn");
+    const spin     = document.getElementById("loSpin");
+    const alertEl  = document.getElementById("loAlert");
+
+    function getCookie(name) {
+        const v = document.cookie.match('(^|;)\\s*' + name + '\\s*=\\s*([^;]+)');
+        return v ? v.pop() : '';
+    }
+    const CSRF = getCookie('csrftoken');
+
+    function isInsideDashboard() {
+        // Agar dashboard ke #pageArea ke andar load hua hai, to parent window redirect karna hoga
+        return window.parent && window.parent !== window && document.body.classList.contains("in-dashboard-fragment");
+    }
+
+    btn.addEventListener("click", async (ev) => {
+        ev.preventDefault();
+        btn.disabled = true;
+        spin.style.display = "inline-block";
+        alertEl.className = "lo-alert";
+
+        try {
+            const res = await fetch(API_LOGOUT, {
+                method: "POST",
+                headers: {
+                    "X-CSRFToken": CSRF,
+                    "X-Requested-With": "XMLHttpRequest",
+                },
+                credentials: "same-origin",
+            });
+            const data = await res.json();
+
+            if (!data.success) {
+                alertEl.className = "lo-alert err";
+                alertEl.textContent = data.message || "Logout failed";
+                btn.disabled = false;
+                spin.style.display = "none";
+                return;
+            }
+
+            // Redirect to landing page
+            window.location.href = data.redirect || "/";
+        } catch (err) {
+            alertEl.className = "lo-alert err";
+            alertEl.textContent = "Error: " + err.message;
+            btn.disabled = false;
+            spin.style.display = "none";
+        }
+    });
+})();
+</script>

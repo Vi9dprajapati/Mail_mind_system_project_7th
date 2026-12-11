@@ -1,0 +1,386 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en" data-theme="cyber">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>MailMind AI - Your Smart Email Assistant</title>
+    <meta name="description" content="MailMind AI syncs your Gmail, sorts every email with AI, writes replies for you and reads mails aloud in English and Hindi.">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.1/dist/css/bootstrap.min.css" rel="stylesheet" />
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
+
+    <!-- Theme dashboard se same: paint se pehle apply hota hai (flash nahi hoga) -->
+    <script>
+        (function () {
+            try {
+                var t = localStorage.getItem("theme");
+                if (t) document.documentElement.dataset.theme = t;
+            } catch (e) {}
+        })();
+    </script>
+
+    <style>
+        /* ====== SAME TOKENS AS DASHBOARD ====== */
+        :root {
+            --c1: #0EC9C8; --c2: #25F0E5;
+            --bg: #0a0a0a; --card: rgba(0,0,0,.75); --text: #fff; --muted: #aaa;
+            --border: rgba(14,201,200,.3); --glow: 0 0 10px rgba(14,201,200,.5);
+        }
+        [data-theme=dark]  { --bg:#16181c; --card:#1f2228; --border:#33373f; --glow:none; --c1:#4f8cff; --c2:#7aa8ff; }
+        [data-theme=light] { --bg:#f3f6fb; --card:#ffffff; --text:#202124; --muted:#6b7280; --border:#dfe5ee; --glow:none; --c1:#1a73e8; --c2:#4c9bff; }
+
+        html { scroll-behavior:smooth; scroll-padding-top:80px; }
+        body { font-family:'Segoe UI',sans-serif; background:var(--bg); color:var(--text); background-size:cover; background-attachment:fixed; min-height:100vh; }
+        .text-muted { color:var(--muted) !important; }
+
+        /* Navbar */
+        .navbar { background:linear-gradient(90deg,var(--c1),var(--c2)); position:sticky; top:0; z-index:1030; box-shadow:var(--glow); }
+        .navbar-brand { color:#fff !important; font-weight:700; display:flex; align-items:center; gap:10px; }
+        .nav-link-x { color:#fff; text-decoration:none; font-weight:600; font-size:.9rem; padding:.35rem .8rem; border-radius:30px; transition:.25s; }
+        .nav-link-x:hover { background:rgba(255,255,255,.22); color:#fff; }
+        .navbar .btn { border-radius:30px; }
+        .dropdown-menu { background:var(--card); border:1px solid var(--border); color:var(--text); }
+
+        /* Cards / buttons */
+        .box { background:var(--card); border:1px solid var(--border); border-radius:16px; box-shadow:var(--glow); padding:1.25rem; color:var(--text); }
+        .btn-main { background:linear-gradient(90deg,var(--c1),var(--c2)); border:0; color:#fff; border-radius:30px; font-weight:600; }
+        .btn-main:hover { color:#fff; opacity:.9; }
+        .btn-ghost { border:1px solid var(--border); color:var(--c1); border-radius:30px; font-weight:600; background:transparent; }
+        .btn-ghost:hover { background:var(--c1); border-color:var(--c1); color:#fff; }
+        .btn-outline-info { --bs-btn-color:var(--c1); --bs-btn-border-color:var(--border); --bs-btn-hover-bg:var(--c1); --bs-btn-hover-border-color:var(--c1); --bs-btn-hover-color:#fff; }
+        .grad-text { background:linear-gradient(90deg,var(--c1),var(--c2)); -webkit-background-clip:text; background-clip:text; color:transparent; }
+        .icon-box { width:48px; height:48px; border-radius:12px; display:flex; align-items:center; justify-content:center; background:linear-gradient(90deg,var(--c1),var(--c2)); color:#fff; font-size:1.3rem; flex:none; }
+        .chip { background:rgba(14,201,200,.15); border:1px solid var(--border); border-radius:30px; padding:.3rem .8rem; font-size:.8rem; color:var(--c1); display:inline-flex; align-items:center; gap:.4rem; }
+        [data-theme=dark] .chip { background:rgba(79,140,255,.15); }
+        [data-theme=light] .chip { background:rgba(26,115,232,.1); }
+
+        section { padding:4.5rem 0; }
+        .sec-title { font-weight:800; font-size:clamp(1.6rem,3.5vw,2.3rem); }
+        .sec-sub { color:var(--muted); max-width:640px; margin:.6rem auto 0; }
+
+        /* Hero */
+        .hero { padding:4rem 0 3rem; }
+        .hero h1 { font-weight:800; font-size:clamp(2.2rem,5.5vw,3.8rem); line-height:1.12; }
+        .hero p.lead { color:var(--muted); max-width:520px; }
+
+        /* Mock dashboard preview */
+        .mock { padding:0; overflow:hidden; }
+        .mock-bar { background:linear-gradient(90deg,var(--c1),var(--c2)); padding:.55rem .9rem; display:flex; align-items:center; gap:.5rem; color:#fff; font-weight:700; font-size:.85rem; }
+        .mock-bar .dots span { width:9px; height:9px; border-radius:50%; background:rgba(255,255,255,.6); display:inline-block; margin-right:4px; }
+        .mock-stats { display:grid; grid-template-columns:repeat(4,1fr); gap:.6rem; padding:.9rem .9rem .4rem; }
+        .mock-stat { border:1px solid var(--border); border-radius:12px; padding:.6rem; }
+        .mock-stat b { display:block; font-size:1.2rem; }
+        .mock-stat small { color:var(--muted); font-size:.7rem; }
+        .mrow { display:grid; grid-template-columns:20px 110px minmax(0,1fr) auto; gap:8px; align-items:center; padding:.5rem .9rem; border-top:1px solid var(--border); font-size:.8rem; }
+        .mrow > * { overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+        .mrow .sn { color:var(--muted); }
+        .mrow.new { background:rgba(14,201,200,.12); }
+        .tag { font-size:.65rem; font-weight:700; border-radius:6px; padding:.12em .5em; color:#fff; background:linear-gradient(90deg,var(--c1),var(--c2)); }
+        .tag.urgent { background:#ff5555; }
+        .ai-bubble { margin:.8rem .9rem .9rem; border:1px dashed var(--c1); border-radius:12px; padding:.7rem .8rem; font-size:.8rem; }
+        .ai-bubble i { color:var(--c1); }
+        .typing::after { content:"|"; animation:blink 1s steps(1) infinite; color:var(--c1); }
+        @keyframes blink { 50% { opacity:0; } }
+
+        /* Stats strip */
+        .strip h3 { font-weight:800; margin:0; }
+
+        /* Feature cards */
+        .feat { height:100%; transition:.25s; }
+        .feat:hover { transform:translateY(-4px); border-color:var(--c2); }
+
+        /* Flow */
+        .flow-step { text-align:center; position:relative; height:100%; }
+        .flow-step .icon-box { margin:0 auto .8rem; width:56px; height:56px; font-size:1.5rem; }
+        @media (min-width:992px) {
+            .flow-col:not(:last-child) .flow-step::after { content:"\f061"; font-family:"Font Awesome 6 Free"; font-weight:900; position:absolute; right:-1.1rem; top:50%; transform:translateY(-50%); color:var(--c1); z-index:2; }
+        }
+
+        /* Theme showcase */
+        .theme-card { cursor:pointer; text-align:center; transition:.25s; }
+        .theme-card:hover { transform:translateY(-4px); }
+        .theme-card.active { border-color:var(--c2); box-shadow:0 0 0 2px var(--c1); }
+        .swatch { height:70px; border-radius:12px; margin-bottom:.7rem; border:1px solid var(--border); display:flex; align-items:flex-end; padding:8px; gap:6px; }
+        .swatch i { width:22px; height:22px; border-radius:50%; display:block; }
+        .sw-cyber { background:#0a0a0a; } .sw-cyber i:nth-child(1){background:#0EC9C8} .sw-cyber i:nth-child(2){background:#25F0E5}
+        .sw-dark { background:#16181c; } .sw-dark i:nth-child(1){background:#4f8cff} .sw-dark i:nth-child(2){background:#7aa8ff}
+        .sw-light { background:#f3f6fb; } .sw-light i:nth-child(1){background:#1a73e8} .sw-light i:nth-child(2){background:#4c9bff}
+
+        /* CTA + footer */
+        .cta { text-align:center; padding:2.5rem 1.25rem; }
+        footer { border-top:1px solid var(--border); padding:1.5rem 0; color:var(--muted); font-size:.85rem; }
+        footer a { color:var(--c1); text-decoration:none; }
+
+        @media (max-width:575px) {
+            .mock-stats { grid-template-columns:repeat(2,1fr); }
+            .mrow { grid-template-columns:20px minmax(0,1fr) auto; }
+            .mrow .sn { display:none; }
+        }
+        @media (prefers-reduced-motion:reduce) { * { transition:none !important; animation:none !important; } html { scroll-behavior:auto; } }
+    </style>
+</head>
+<body>
+{% url 'google_login' as google_login_url %}
+
+<!-- ================= NAVBAR ================= -->
+<nav class="navbar py-2">
+    <div class="container px-3 gap-2">
+        <a class="navbar-brand" href="#top"><i class="fas fa-envelope"></i>MailMind AI</a>
+
+        <div class="d-none d-lg-flex gap-1 mx-auto">
+            <a class="nav-link-x" href="#features">Features</a>
+            <a class="nav-link-x" href="#how">How it works</a>
+            <a class="nav-link-x" href="#system">System</a>
+            <a class="nav-link-x" href="#themes">Themes</a>
+        </div>
+
+        <div class="ms-auto d-flex align-items-center gap-2">
+            <!-- Theme menu (dashboard jaisa) -->
+            <div class="dropdown">
+                <button class="btn btn-outline-light btn-sm" data-bs-toggle="dropdown" aria-label="Theme"><i class="fas fa-palette"></i></button>
+                <div class="dropdown-menu dropdown-menu-end p-3" style="width:240px">
+                    <h6 class="small text-muted">Theme</h6>
+                    <div class="d-flex gap-2">
+                        <button class="btn btn-sm btn-outline-info" data-theme-btn="cyber">Cyber</button>
+                        <button class="btn btn-sm btn-outline-info" data-theme-btn="dark">Dark</button>
+                        <button class="btn btn-sm btn-outline-info" data-theme-btn="light">Light</button>
+                    </div>
+                </div>
+            </div>
+            {% if user.is_authenticated %}
+            <a class="btn btn-dark btn-sm" href="{% url 'dashboard' %}"><i class="fas fa-gauge me-1"></i>Open Dashboard</a>
+            {% else %}
+            <a class="btn btn-dark btn-sm" href="{{ google_login_url }}"><i class="fab fa-google me-1"></i><span class="d-none d-sm-inline">Continue with Google</span><span class="d-sm-none">Login</span></a>
+            {% endif %}
+        </div>
+    </div>
+</nav>
+
+<main id="top">
+
+<!-- ================= HERO ================= -->
+<section class="hero">
+    <div class="container">
+        <div class="row align-items-center g-5">
+            <div class="col-lg-6">
+                <span class="chip mb-3"><i class="fas fa-robot"></i>AI-powered Gmail assistant</span>
+                <h1 class="mb-3">Your inbox, sorted and answered by <span class="grad-text">MailMind AI</span></h1>
+                <p class="lead mb-4">MailMind syncs your Gmail, finds what is urgent, writes reply drafts for you and reads emails aloud in English or Hindi. You only decide what to send.</p>
+                <div class="d-flex flex-wrap gap-2 mb-4">
+                    {% if user.is_authenticated %}
+                    <a class="btn btn-main btn-lg px-4" href="{% url 'dashboard' %}"><i class="fas fa-gauge me-2"></i>Go to your dashboard</a>
+                    {% else %}
+                    <a class="btn btn-main btn-lg px-4" href="{{ google_login_url }}"><i class="fab fa-google me-2"></i>Continue with Google</a>
+                    {% endif %}
+                    <a class="btn btn-ghost btn-lg px-4" href="#how">See how it works</a>
+                </div>
+                <div class="d-flex flex-wrap gap-2">
+                    <span class="chip"><i class="fas fa-bolt"></i>One-click sync</span>
+                    <span class="chip"><i class="fas fa-language"></i>English + हिंदी</span>
+                    <span class="chip"><i class="fab fa-google"></i>Google login only, no new password</span>
+                    <span class="chip"><i class="fas fa-lock"></i>You approve every reply</span>
+                </div>
+            </div>
+
+            <!-- Live-looking dashboard preview -->
+            <div class="col-lg-6">
+                <div class="box mock" aria-label="MailMind AI dashboard preview">
+                    <div class="mock-bar"><span class="dots"><span></span><span></span><span></span></span><i class="fas fa-envelope"></i>MailMind AI - Dashboard</div>
+                    <div class="mock-stats">
+                        <div class="mock-stat"><b>1,248</b><small>Total Emails</small></div>
+                        <div class="mock-stat"><b>37</b><small>Unread</small></div>
+                        <div class="mock-stat"><b>12</b><small>Important</small></div>
+                        <div class="mock-stat"><b>1,190</b><small>AI Classified</small></div>
+                    </div>
+                    <div class="mrow new"><span>⭐</span><strong class="sn">HR Team</strong><span><b>Interview schedule for Monday</b> <span class="sn">- Please confirm...</span></span><span class="tag urgent">Urgent</span></div>
+                    <div class="mrow"><span>☆</span><strong class="sn">Rahul S.</strong><span><b>Project report feedback</b> <span class="sn">- Looks good, a few...</span></span><span class="tag">Important</span></div>
+                    <div class="mrow"><span>☆</span><span class="sn">Shop Deals</span><span><span>Weekend sale starts now</span></span><span class="tag" style="background:var(--border)">Promotions</span></div>
+                    <div class="ai-bubble">
+                        <i class="fas fa-robot me-1"></i><strong>AI Suggested Reply</strong>
+                        <div class="mt-1 typing" id="typer" style="min-height:2.6em"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- ================= STATS STRIP ================= -->
+<section class="py-0">
+    <div class="container">
+        <div class="box strip">
+            <div class="row text-center g-3">
+                <div class="col-6 col-md-3"><h3 class="grad-text">AI</h3><small class="text-muted">Sorts every email</small></div>
+                <div class="col-6 col-md-3"><h3 class="grad-text">2 languages</h3><small class="text-muted">English and हिंदी</small></div>
+                <div class="col-6 col-md-3"><h3 class="grad-text">3 themes</h3><small class="text-muted">Cyber, Dark, Light</small></div>
+                <div class="col-6 col-md-3"><h3 class="grad-text">1 click</h3><small class="text-muted">Gmail sync</small></div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- ================= FEATURES ================= -->
+<section id="features">
+    <div class="container">
+        <div class="text-center mb-5">
+            <h2 class="sec-title">Everything your inbox needs, in one place</h2>
+            <p class="sec-sub">MailMind does the sorting, reading and drafting so you spend time on the emails that matter.</p>
+        </div>
+        <div class="row g-3 g-lg-4">
+            <div class="col-md-6 col-lg-4"><div class="box feat"><div class="icon-box mb-3"><i class="fas fa-robot"></i></div><h5 class="fw-bold">AI email classification</h5><p class="text-muted mb-0">Each email is tagged as important, urgent or a regular message, then grouped into AI categories you can open from the sidebar.</p></div></div>
+            <div class="col-md-6 col-lg-4"><div class="box feat"><div class="icon-box mb-3"><i class="fas fa-comments"></i></div><h5 class="fw-bold">AI suggested replies</h5><p class="text-muted mb-0">Press AI Reply on any email and get a ready draft in English or Hindi. Edit it, attach files, then send.</p></div></div>
+            <div class="col-md-6 col-lg-4"><div class="box feat"><div class="icon-box mb-3"><i class="fas fa-microphone"></i></div><h5 class="fw-bold">Voice assistant</h5><p class="text-muted mb-0">Let MailMind read the subject and body aloud with Read and Stop controls, in the language you pick.</p></div></div>
+            <div class="col-md-6 col-lg-4"><div class="box feat"><div class="icon-box mb-3"><i class="fas fa-magnifying-glass"></i></div><h5 class="fw-bold">Search and filters</h5><p class="text-muted mb-0">Search by sender, subject, message or attachment. Filter by unread, read, starred, urgent, important or date range.</p></div></div>
+            <div class="col-md-6 col-lg-4"><div class="box feat"><div class="icon-box mb-3"><i class="fas fa-layer-group"></i></div><h5 class="fw-bold">Gmail categories</h5><p class="text-muted mb-0">Switch between Primary, Promotions, Social, Updates and Forums without leaving the dashboard.</p></div></div>
+            <div class="col-md-6 col-lg-4"><div class="box feat"><div class="icon-box mb-3"><i class="fas fa-file-pen"></i></div><h5 class="fw-bold">Drafts, sent and stars</h5><p class="text-muted mb-0">Save a reply as a draft and finish it later. Star key mails and find them again on the Starred page.</p></div></div>
+            <div class="col-md-6 col-lg-4"><div class="box feat"><div class="icon-box mb-3"><i class="fas fa-rotate"></i></div><h5 class="fw-bold">One-click Gmail sync</h5><p class="text-muted mb-0">Press Sync Emails and new messages arrive in your dashboard. The list loads more as you scroll, so large inboxes stay fast.</p></div></div>
+            <div class="col-md-6 col-lg-4"><div class="box feat"><div class="icon-box mb-3"><i class="fas fa-envelope-open-text"></i></div><h5 class="fw-bold">Safe email viewer</h5><p class="text-muted mb-0">HTML emails open in a sandboxed viewer next to your list, with attachments shown clearly.</p></div></div>
+            <div class="col-md-6 col-lg-4"><div class="box feat"><div class="icon-box mb-3"><i class="fas fa-palette"></i></div><h5 class="fw-bold">Your look, your way</h5><p class="text-muted mb-0">Pick a theme, set a profile photo and a background image. The choice follows you across MailMind pages.</p></div></div>
+        </div>
+    </div>
+</section>
+
+<!-- ================= HOW IT WORKS ================= -->
+<section id="how">
+    <div class="container">
+        <div class="text-center mb-5">
+            <h2 class="sec-title">From a full inbox to a clear one in four steps</h2>
+            <p class="sec-sub">No setup headaches. Connect once, sync, and let MailMind handle the rest.</p>
+        </div>
+        <div class="row g-3 g-lg-4">
+            <div class="col-md-6 col-lg-3 flow-col"><div class="box flow-step"><div class="icon-box"><i class="fab fa-google"></i></div><h6 class="fw-bold">Login with Google</h6><p class="text-muted small mb-0">Login with Google and allow MailMind to read and send mail for you.</p></div></div>
+            <div class="col-md-6 col-lg-3 flow-col"><div class="box flow-step"><div class="icon-box"><i class="fas fa-rotate"></i></div><h6 class="fw-bold">Sync emails</h6><p class="text-muted small mb-0">New messages, attachments and categories are fetched and saved.</p></div></div>
+            <div class="col-md-6 col-lg-3 flow-col"><div class="box flow-step"><div class="icon-box"><i class="fas fa-brain"></i></div><h6 class="fw-bold">AI understands</h6><p class="text-muted small mb-0">Every email is classified by importance, urgency and topic.</p></div></div>
+            <div class="col-md-6 col-lg-3 flow-col"><div class="box flow-step"><div class="icon-box"><i class="fas fa-paper-plane"></i></div><h6 class="fw-bold">Reply in seconds</h6><p class="text-muted small mb-0">Review the AI draft, edit if needed and send, or save it for later.</p></div></div>
+        </div>
+    </div>
+</section>
+
+<!-- ================= SYSTEM DESCRIPTION ================= -->
+<section id="system">
+    <div class="container">
+        <div class="row g-4 align-items-stretch">
+            <div class="col-lg-6">
+                <div class="box h-100">
+                    <h2 class="sec-title mb-3">How the MailMind system works</h2>
+                    <p class="text-muted">MailMind AI is a web app built with Django and Bootstrap. It keeps a copy of your Gmail messages in its own database, so searching, filtering and scrolling stay quick even with thousands of emails.</p>
+                    <ul class="list-unstyled mb-0">
+                        <li class="d-flex gap-3 mb-3"><i class="fas fa-database mt-1" style="color:var(--c1)"></i><span><strong>Sync layer.</strong> Gmail messages, attachments and labels are pulled in when you press Sync Emails.</span></li>
+                        <li class="d-flex gap-3 mb-3"><i class="fas fa-microchip mt-1" style="color:var(--c1)"></i><span><strong>AI layer.</strong> Emails are classified, and reply drafts are generated in your chosen language.</span></li>
+                        <li class="d-flex gap-3 mb-3"><i class="fas fa-table-columns mt-1" style="color:var(--c1)"></i><span><strong>Dashboard layer.</strong> One page with a sidebar, an infinite-scroll mail list and a side viewer. Other pages load inside it without a full reload.</span></li>
+                        <li class="d-flex gap-3"><i class="fas fa-shield-halved mt-1" style="color:var(--c1)"></i><span><strong>You stay in control.</strong> AI only suggests. Nothing is sent until you press Send.</span></li>
+                    </ul>
+                </div>
+            </div>
+            <div class="col-lg-6">
+                <div class="box h-100">
+                    <h5 class="fw-bold mb-3">Inside your dashboard</h5>
+                    <div class="d-flex flex-wrap gap-2 mb-4">
+                        <span class="chip"><i class="fas fa-home"></i>Dashboard</span>
+                        <span class="chip"><i class="fas fa-envelope"></i>Email Data</span>
+                        <span class="chip"><i class="fas fa-star"></i>Starred</span>
+                        <span class="chip"><i class="fas fa-thumbtack"></i>Important</span>
+                        <span class="chip"><i class="fas fa-triangle-exclamation"></i>Urgent</span>
+                        <span class="chip"><i class="fas fa-envelope-open"></i>Unread</span>
+                        <span class="chip"><i class="fas fa-paper-plane"></i>Sent</span>
+                        <span class="chip"><i class="fas fa-file-pen"></i>Drafts</span>
+                        <span class="chip"><i class="fas fa-folder-open"></i>Categorized</span>
+                        <span class="chip"><i class="fas fa-comments"></i>AI Replies</span>
+                        <span class="chip"><i class="fas fa-microphone"></i>Voice</span>
+                        <span class="chip"><i class="fas fa-bell"></i>Notifications</span>
+                        <span class="chip"><i class="fas fa-gear"></i>AI Settings</span>
+                        <span class="chip"><i class="fas fa-user"></i>My Profile</span>
+                    </div>
+                    <h6 class="fw-bold">Made for Indian inboxes</h6>
+                    <p class="text-muted mb-0">Read emails aloud and generate replies in हिंदी as well as English, so you can answer in the language your reader prefers.</p>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- ================= THEMES ================= -->
+<section id="themes">
+    <div class="container">
+        <div class="text-center mb-5">
+            <h2 class="sec-title">Change the theme here, it changes everywhere</h2>
+            <p class="sec-sub">Pick a theme below. MailMind remembers it, and the dashboard opens in the same look. Change it in the dashboard and this page follows too.</p>
+        </div>
+        <div class="row g-3 justify-content-center">
+            <div class="col-6 col-md-3"><div class="box theme-card" data-theme-btn="cyber"><div class="swatch sw-cyber"><i></i><i></i></div><strong>Cyber</strong><div class="small text-muted">Dark with teal glow</div></div></div>
+            <div class="col-6 col-md-3"><div class="box theme-card" data-theme-btn="dark"><div class="swatch sw-dark"><i></i><i></i></div><strong>Dark</strong><div class="small text-muted">Calm and blue</div></div></div>
+            <div class="col-6 col-md-3"><div class="box theme-card" data-theme-btn="light"><div class="swatch sw-light"><i></i><i></i></div><strong>Light</strong><div class="small text-muted">Clean and bright</div></div></div>
+        </div>
+    </div>
+</section>
+
+<!-- ================= CTA ================= -->
+<section>
+    <div class="container">
+        <div class="box cta">
+            <h2 class="sec-title mb-2">Ready for a calmer inbox?</h2>
+            <p class="text-muted mb-4">Connect your Gmail and let MailMind AI take care of the sorting and the first draft.</p>
+            {% if user.is_authenticated %}
+            <a class="btn btn-main btn-lg px-5" href="{% url 'dashboard' %}">Open Dashboard</a>
+            {% else %}
+            <a class="btn btn-main btn-lg px-5" href="{{ google_login_url }}"><i class="fab fa-google me-2"></i>Continue with Google</a>
+            {% endif %}
+        </div>
+    </div>
+</section>
+
+</main>
+
+<footer>
+    <div class="container d-flex flex-wrap justify-content-between gap-2">
+        <span><i class="fas fa-envelope me-1" style="color:var(--c1)"></i>MailMind AI - Smart Email Management Powered by AI</span>
+        <span><a href="#features">Features</a> &nbsp;|&nbsp; <a href="#how">How it works</a> &nbsp;|&nbsp; <a href="#themes">Themes</a></span>
+    </div>
+</footer>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.1/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+/* Dashboard jaisa hi localStorage helper: same keys ("theme", "bg") */
+const store = {
+    get: (k, d) => { try { return localStorage.getItem(k) ?? d; } catch (e) { return d; } },
+    set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} }
+};
+
+function markActive(t) {
+    document.querySelectorAll(".theme-card").forEach(c => c.classList.toggle("active", c.dataset.themeBtn === t));
+}
+function setTheme(t) { document.documentElement.dataset.theme = t; store.set("theme", t); markActive(t); }
+function setBg(src) { document.body.style.backgroundImage = src ? "url('" + src + "')" : ""; }
+
+document.querySelectorAll("[data-theme-btn]").forEach(b => b.addEventListener("click", () => setTheme(b.dataset.themeBtn)));
+
+/* Dashboard me theme/background badle to ye page bhi turant badlega (alag tab me bhi) */
+window.addEventListener("storage", e => {
+    if (e.key === "theme" || e.key === null) {
+        const t = store.get("theme", "cyber");
+        document.documentElement.dataset.theme = t; markActive(t);
+    }
+    if (e.key === "bg" || e.key === null) setBg(store.get("bg", ""));
+});
+
+/* Start */
+const startTheme = store.get("theme", "cyber");
+document.documentElement.dataset.theme = startTheme;
+markActive(startTheme);
+if (store.get("bg", "")) setBg(store.get("bg", ""));
+
+/* Hero: AI reply typing demo (ek hi baar chalta hai) */
+(function () {
+    const el = document.getElementById("typer");
+    const msg = "Hello, thank you for the update. Monday 11 AM works for me. Please share the meeting link. Regards.";
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) { el.textContent = msg; return; }
+    let i = 0;
+    el.classList.add("typing");
+    const t = setInterval(() => {
+        el.textContent = msg.slice(0, ++i);
+        if (i >= msg.length) { clearInterval(t); el.classList.remove("typing"); }
+    }, 35);
+})();
+</script>
+</body>
+</html>

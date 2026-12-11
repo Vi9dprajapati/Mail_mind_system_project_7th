@@ -1,0 +1,1277 @@
+{% load static %}
+
+
+<style>
+/* =========================================================
+   PAGE BASE  (layout protection: categories badhne par bhi
+   page toot-ta nahi, har cheez apni jagah rehti hai)
+   ========================================================= */
+.pg-cat-wrap {
+    width: 100%;
+    max-width: 100%;
+    color: var(--text);
+    min-height: calc(100vh - 114px);
+    overflow-x: clip;
+}
+.pg-cat-head {
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    flex-wrap:wrap;
+    gap:14px;
+    margin-bottom:22px;
+}
+.pg-cat-head h1 {font-size:25px;font-weight:700}
+.pg-cat-head p {font-size:13px;color:var(--muted);margin-top:6px}
+.pg-cat-actions {display:flex;gap:9px;flex-wrap:wrap}
+.pg-cat-btn {
+    border:1px solid var(--border);
+    background:var(--card);
+    color:var(--text);
+    border-radius:9px;
+    padding:10px 15px;
+    font-size:13px;
+    cursor:pointer;
+}
+.pg-cat-btn:hover {border-color:var(--accent)}
+.pg-cat-primary {
+    background:var(--accent);
+    color:white;
+    border-color:var(--accent);
+}
+.pg-cat-stats {
+    display:grid;
+    grid-template-columns:repeat(3,minmax(0,1fr));
+    gap:14px;
+    margin-bottom:22px;
+}
+.pg-cat-stat {
+    background:var(--card);
+    border:1px solid var(--border);
+    border-radius:12px;
+    padding:17px;
+    min-width:0;
+}
+.pg-cat-stat-label {font-size:12px;color:var(--muted)}
+.pg-cat-stat-value {font-size:25px;font-weight:700;margin-top:7px}
+.pg-cat-toolbar {
+    display:flex;
+    gap:12px;
+    align-items:center;
+    flex-wrap:wrap;
+    margin-bottom:17px;
+}
+.pg-cat-search {
+    flex:1;
+    min-width:200px;
+    padding:12px 14px;
+    background:var(--card);
+    color:var(--text);
+    border:1px solid var(--border);
+    border-radius:9px;
+    outline:none;
+}
+.pg-cat-search:focus {border-color:var(--accent)}
+.pg-cat-sort {
+    padding:11px;
+    background:var(--card);
+    color:var(--text);
+    border:1px solid var(--border);
+    border-radius:9px;
+}
+.pg-cat-section-title {
+    font-size:16px;
+    font-weight:700;
+    margin-bottom:14px;
+}
+
+/* CATEGORY GRID: fixed-height scroll box, cards kabhi neeche ke content ko nahi dhakte */
+.pg-cat-grid-scroll {
+    max-height:380px;
+    overflow-y:auto;
+    overflow-x:hidden;
+    padding:6px;
+    border:1px solid var(--border);
+    border-radius:14px;
+    overscroll-behavior:contain;
+}
+.pg-cat-grid {
+    display:grid;
+    grid-template-columns:repeat(auto-fill,minmax(245px,1fr));
+    gap:14px;
+    align-items:start;
+}
+.pg-cat-grid > * {min-width:0}
+.pg-cat-card {
+    background:var(--card);
+    border:1px solid var(--border);
+    border-radius:12px;
+    overflow:hidden;
+    transition:border-color .2s,transform .2s;
+}
+.pg-cat-card:hover {
+    border-color:var(--accent);
+    transform:translateY(-2px);
+}
+.pg-cat-card-top {
+    display:flex;
+    align-items:center;
+    gap:12px;
+    padding:16px;
+}
+.pg-cat-icon {
+    width:43px;
+    height:43px;
+    border-radius:11px;
+    background:var(--accent-soft,rgba(99,102,241,.12));
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    font-size:20px;
+    flex-shrink:0;
+}
+.pg-cat-info {flex:1;min-width:0}
+.pg-cat-name {
+    font-size:14px;
+    font-weight:650;
+    overflow-wrap:anywhere;
+    display:-webkit-box;
+    -webkit-line-clamp:2;
+    -webkit-box-orient:vertical;
+    overflow:hidden;
+}
+.pg-cat-count {
+    font-size:12px;
+    color:var(--muted);
+    margin-top:5px;
+}
+.pg-cat-open {
+    border:0;
+    background:transparent;
+    color:var(--accent);
+    cursor:pointer;
+    font-size:12px;
+    font-weight:600;
+    flex-shrink:0;
+}
+.pg-cat-sub {
+    border-top:1px solid var(--border);
+    padding:9px 13px;
+}
+.pg-cat-sub details {width:100%}
+.pg-cat-sub summary {
+    list-style:none;
+    cursor:pointer;
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    padding:8px 2px;
+    font-size:12px;
+    gap:8px;
+}
+.pg-cat-sub summary::-webkit-details-marker {display:none}
+.pg-cat-sub summary::after {
+    content:"⌄";
+    color:var(--muted);
+}
+.pg-cat-sub-list {
+    display:flex;
+    flex-direction:column;
+    gap:4px;
+    padding:5px 0 5px 10px;
+    max-height:190px;
+    overflow-y:auto;
+}
+.pg-cat-sub-item {
+    display:flex;
+    justify-content:space-between;
+    gap:8px;
+    padding:8px;
+    border-radius:7px;
+    color:var(--text);
+    font-size:12px;
+    cursor:pointer;
+    border:0;
+    background:transparent;
+    text-align:left;
+    overflow-wrap:anywhere;
+}
+.pg-cat-sub-item:hover {background:var(--accent-soft,rgba(99,102,241,.1))}
+.pg-cat-sub-count {color:var(--muted)}
+.pg-cat-empty {
+    border:1px dashed var(--border);
+    border-radius:12px;
+    padding:35px 15px;
+    text-align:center;
+    color:var(--muted);
+    display:none;
+}
+.pg-cat-builder {
+    display:none;
+    border:1px solid var(--border);
+    border-radius:12px;
+    background:var(--card);
+    padding:19px;
+    margin-bottom:20px;
+}
+.pg-cat-builder.show {display:block}
+.pg-cat-builder h3 {font-size:16px;margin-bottom:6px}
+.pg-cat-builder p {font-size:12px;color:var(--muted);margin-bottom:16px}
+.pg-cat-form-grid {
+    display:grid;
+    grid-template-columns:repeat(2,minmax(0,1fr));
+    gap:14px;
+}
+.pg-cat-field {display:flex;flex-direction:column;gap:7px}
+.pg-cat-field label {font-size:12px;font-weight:600}
+.pg-cat-field input,.pg-cat-field select {
+    width:100%;
+    padding:11px;
+    background:var(--card);
+    color:var(--text);
+    border:1px solid var(--border);
+    border-radius:8px;
+    outline:none;
+}
+.pg-cat-field input:focus,.pg-cat-field select:focus {
+    border-color:var(--accent);
+}
+.pg-cat-mode {
+    display:flex;
+    gap:8px;
+    flex-wrap:wrap;
+    margin-bottom:15px;
+}
+.pg-cat-mode button.active {
+    background:var(--accent);
+    color:white;
+    border-color:var(--accent);
+}
+.pg-cat-form-actions {
+    display:flex;
+    justify-content:flex-end;
+    gap:9px;
+    margin-top:16px;
+}
+.pg-cat-note {
+    font-size:11px;
+    color:var(--muted);
+    margin-top:12px;
+}
+.pg-cat-hidden {display:none!important}
+
+
+/* =========================================================
+   CATEGORY EMAIL VIEWER (list)
+   ========================================================= */
+.pg-cat-viewer {
+    margin-top: 22px;
+    border: 1px solid var(--border);
+    border-radius: 13px;
+    background: var(--card);
+    overflow: hidden;
+}
+.pg-cat-viewer-head {
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    gap:12px;
+    flex-wrap:wrap;
+    padding:16px;
+    border-bottom:1px solid var(--border);
+}
+.pg-cat-viewer-head h3 {font-size:16px;font-weight:700}
+.pg-cat-viewer-head p {font-size:12px;color:var(--muted);margin-top:4px}
+.pg-cat-viewer-filters {
+    display:grid;
+    grid-template-columns:minmax(180px,2fr) repeat(4,minmax(120px,1fr));
+    gap:9px;
+    padding:13px 16px;
+    border-bottom:1px solid var(--border);
+}
+.pg-cat-viewer-filters input,
+.pg-cat-viewer-filters select {
+    min-width:0;width:100%;padding:10px;
+    background:var(--card);color:var(--text);
+    border:1px solid var(--border);border-radius:8px;
+}
+/* Email poori chaudai me list ki tarah dikhte hain; email padhna right panel me hota hai */
+.pg-cat-viewer-body {
+    display:block;
+    min-height:260px;
+}
+.pg-cat-email-list {
+    height:clamp(260px,52vh,460px);
+    overflow-y:auto;
+    overflow-x:hidden;
+    overscroll-behavior:contain;
+}
+.pg-cat-email-row {
+    display:grid;grid-template-columns:minmax(0,1fr) auto;
+    gap:8px;padding:13px 15px;border:0;border-bottom:1px solid var(--border);
+    width:100%;text-align:left;background:transparent;color:var(--text);cursor:pointer;
+}
+.pg-cat-email-row:hover,.pg-cat-email-row.active {background:var(--accent-soft,rgba(99,102,241,.1))}
+.pg-cat-email-row.unread .pg-cat-email-sender,
+.pg-cat-email-row.unread .pg-cat-email-subject {font-weight:750}
+.pg-cat-email-main {min-width:0}
+.pg-cat-email-sender,.pg-cat-email-subject,.pg-cat-email-snippet {
+    display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+}
+.pg-cat-email-sender {font-size:12px}
+.pg-cat-email-subject {font-size:13px;margin-top:5px}
+.pg-cat-email-snippet {font-size:11px;color:var(--muted);margin-top:4px}
+.pg-cat-email-date {font-size:10px;color:var(--muted);white-space:nowrap}
+.pg-cat-email-detail {display:none}
+.pg-cat-viewer-empty {
+    padding:45px 18px;text-align:center;color:var(--muted);
+    grid-column:1/-1;font-size:13px;
+}
+.pg-cat-viewer-status {padding:10px 14px;color:var(--muted);font-size:11px;text-align:center;border-top:1px solid var(--border)}
+.pg-cat-viewer-close {display:none}
+@media(max-width:850px) {
+    .pg-cat-viewer-filters {grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:650px) {
+    .pg-cat-viewer-filters {grid-template-columns:1fr 1fr}
+    .pg-cat-viewer-filters input:first-child {grid-column:1/-1}
+    .pg-cat-stats {grid-template-columns:1fr}
+    .pg-cat-form-grid {grid-template-columns:1fr}
+    .pg-cat-head h1 {font-size:21px}
+    .pg-cat-grid {grid-template-columns:1fr}
+}
+
+
+/* =========================================================
+   MAGIC 3D EMAIL PANEL (CENTER) - open / close animation
+   ========================================================= */
+.pg-mail-overlay{
+    position:fixed;inset:0;z-index:99999;overflow:hidden;
+    display:flex;align-items:center;justify-content:center;
+    perspective:1600px;perspective-origin:50% 50%;
+    background:rgba(5,10,25,0);
+    -webkit-backdrop-filter:blur(0);backdrop-filter:blur(0);
+    opacity:0;visibility:hidden;
+    transition:opacity .35s ease .2s,background .5s ease,backdrop-filter .5s ease,-webkit-backdrop-filter .5s ease,visibility 0s linear .8s;
+}
+.pg-mail-overlay.open{
+    opacity:1;visibility:visible;
+    background:rgba(5,10,25,.66);
+    -webkit-backdrop-filter:blur(7px);backdrop-filter:blur(7px);
+    transition:opacity .3s ease,background .5s ease,backdrop-filter .5s ease,-webkit-backdrop-filter .5s ease,visibility 0s;
+}
+.pg-mail-panel{
+    position:relative;
+    width:min(900px,94vw);height:min(90vh,840px);
+    background:var(--card,#fff);color:var(--text,#222);
+    display:flex;flex-direction:column;
+    border:1px solid var(--accent,#2fd8ff);border-radius:18px;overflow:hidden;
+    transform-origin:50% 50%;
+    transform:translateZ(-420px) rotateX(-72deg) rotateY(20deg) scale(.55);
+    opacity:0;filter:blur(10px);
+    box-shadow:0 0 0 rgba(47,216,255,0);
+    will-change:transform,opacity,filter;
+    /* band hote waqt (hide animation) */
+    transition:transform .55s cubic-bezier(.55,0,.8,.4),opacity .4s ease,filter .4s ease,box-shadow .4s ease;
+}
+.pg-mail-overlay.open .pg-mail-panel{
+    transform:translateZ(0) rotateX(0) rotateY(0) scale(1);
+    opacity:1;filter:blur(0);
+    box-shadow:0 25px 70px #000a,0 0 38px var(--accent,#2fd8ff);
+    /* khulte waqt (magic open animation) */
+    transition:transform .9s cubic-bezier(.2,1.3,.35,1),opacity .45s ease,filter .6s ease,box-shadow 1s ease;
+}
+/* magic ring (center se faile) */
+.pg-mail-overlay::after{
+    content:"";position:absolute;left:50%;top:50%;width:120px;height:120px;margin:-60px 0 0 -60px;
+    border-radius:50%;border:2px solid var(--accent,#2fd8ff);opacity:0;pointer-events:none;
+}
+.pg-mail-overlay.open::after{animation:pgMagicRing .9s ease-out .05s 1 both}
+@keyframes pgMagicRing{0%{opacity:.9;transform:scale(.2)}100%{opacity:0;transform:scale(14)}}
+/* magic chamak (sweep) */
+.pg-mail-panel::before{
+    content:"";position:absolute;inset:0;pointer-events:none;z-index:40;
+    background:linear-gradient(115deg,transparent 30%,rgba(255,255,255,.28) 45%,var(--accent-soft,rgba(99,102,241,.25)) 50%,transparent 65%);
+    transform:translateX(-120%);opacity:0;
+}
+.pg-mail-overlay.open .pg-mail-panel::before{animation:pgMagicSweep 1.1s ease .2s 1 both}
+@keyframes pgMagicSweep{
+    0%{transform:translateX(-120%);opacity:0}
+    30%{opacity:1}
+    100%{transform:translateX(120%);opacity:0}
+}
+/* andar ke part ek ek karke upar aate hain */
+.pg-mail-panel > *{
+    opacity:0;transform:translateY(16px) translateZ(0);
+    transition:opacity .25s ease,transform .25s ease;
+}
+.pg-mail-overlay.open .pg-mail-panel > *{opacity:1;transform:none;transition:opacity .5s ease,transform .6s cubic-bezier(.2,1,.3,1)}
+.pg-mail-overlay.open .pg-mail-panel > *:nth-child(2){transition-delay:.35s}
+.pg-mail-overlay.open .pg-mail-panel > *:nth-child(3){transition-delay:.47s}
+@media (prefers-reduced-motion:reduce){
+    .pg-mail-overlay,.pg-mail-panel,.pg-mail-panel > *{transition:opacity .15s ease!important;transform:none!important;filter:none!important}
+    .pg-mail-overlay.open .pg-mail-panel::before,.pg-mail-overlay.open::after{animation:none}
+}
+
+/* Panel ke andar ka content */
+.pg-mail-panel-head{display:flex;justify-content:space-between;gap:15px;padding:18px;border-bottom:1px solid var(--border)}
+.pg-mail-panel-head small{color:var(--accent);font-weight:700;letter-spacing:1px}
+.pg-mail-panel-head h2{font-size:20px;margin:7px 0;overflow-wrap:anywhere}
+.pg-mail-panel-head button{width:36px;height:36px;flex-shrink:0;border:1px solid var(--border);border-radius:9px;background:transparent;color:var(--text);cursor:pointer}
+.pg-mail-panel-head button:hover{border-color:var(--accent)}
+.pg-mail-actions{display:flex;gap:7px;flex-wrap:wrap;padding:12px 16px;border-bottom:1px solid var(--border)}
+.pg-mail-actions button,.pg-mail-compose-actions button{border:1px solid var(--border);border-radius:8px;padding:8px 10px;background:transparent;color:var(--text);cursor:pointer;font-size:12px}
+.pg-mail-actions button:hover,.pg-mail-compose-actions button:hover{border-color:var(--accent)}
+.pg-mail-actions .danger{color:#dc2626}
+.pg-mail-content{overflow:auto;padding:18px;flex:1;min-height:0}
+.pg-mail-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:14px;border:1px solid var(--border);border-radius:12px;background:var(--accent-soft,transparent)}
+.pg-mail-grid div{display:flex;flex-direction:column;gap:4px;overflow-wrap:anywhere;min-width:0}
+.pg-mail-grid small{font-size:10px;color:var(--muted);text-transform:uppercase}
+.pg-mail-grid span{font-size:12px;white-space:pre-wrap}
+.pg-mail-content section{margin-top:18px}
+.pg-mail-content h3{font-size:14px;margin:0 0 10px}
+/* Email normal email ki tarah dikhta hai (HTML code nahi) */
+.pg-mail-content iframe{width:100%;min-height:390px;border:1px solid var(--border);border-radius:9px;background:#fff;display:block}
+.pg-mail-content #pgMailPlainBody{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.7;border:1px solid var(--border);border-radius:9px;padding:14px}
+.pg-mail-attachment{display:flex;justify-content:space-between;gap:10px;padding:10px;border:1px solid var(--border);border-radius:8px;margin:6px 0;font-size:12px;overflow-wrap:anywhere}
+.pg-mail-attachment a{color:var(--accent);flex-shrink:0}
+
+#pgMailForwardTo{width:100%;padding:10px;margin-bottom:8px;border:1px solid var(--border);border-radius:8px;background:var(--card);color:var(--text)}
+#pgMailReplyText{width:100%;min-height:160px;padding:12px;border:1px solid var(--border);border-radius:8px;background:var(--card);color:var(--text)}
+.pg-mail-compose-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+#pgMailComposerStatus{font-size:12px;color:var(--muted)}
+@media(max-width:600px){
+    .pg-mail-panel{width:100vw}
+    .pg-mail-grid{grid-template-columns:1fr}
+    .pg-mail-content{padding:13px}
+}
+
+/* =========================================================
+   EQUAL SIZE CATEGORY CARDS (subcategory list andar scroll hoti hai)
+   ========================================================= */
+.pg-cat-grid-scroll{max-height:540px}
+.pg-cat-grid{grid-template-columns:repeat(auto-fill,minmax(250px,1fr));grid-auto-rows:250px;align-items:stretch}
+.pg-cat-card{height:250px;display:flex;flex-direction:column}
+.pg-cat-card:hover{transform:none}
+.pg-cat-card-top{flex:0 0 78px;padding:12px 16px}
+.pg-cat-sub{flex:1 1 auto;min-height:0;overflow:hidden}
+.pg-cat-sub-list{max-height:100px;overflow-y:auto;overscroll-behavior:contain}
+.pg-cat-sub-list::-webkit-scrollbar{width:6px}
+.pg-cat-sub-list::-webkit-scrollbar-thumb{background:var(--border);border-radius:6px}
+
+/* =========================================================
+   ACTION POPUP (Reply / Forward / Categories Customize) - panel ke samne
+   ========================================================= */
+.pg-mail-front{
+    position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:30;
+    width:min(560px,92%);max-height:86%;overflow:auto;margin:0!important;padding:18px;
+    border:1px solid var(--accent,#2fd8ff);border-radius:16px;background:var(--card,#fff);color:var(--text,#222);
+    box-shadow:0 0 0 200vmax rgba(5,10,25,.62),0 20px 60px #0009,0 0 30px var(--accent,#2fd8ff);
+}
+.pg-mail-front:not([hidden]){animation:pgFrontPop .38s cubic-bezier(.2,1.2,.4,1) both}
+@keyframes pgFrontPop{
+    from{opacity:0;transform:translate(-50%,-44%) scale(.88) rotateX(16deg)}
+    to{opacity:1;transform:translate(-50%,-50%) scale(1) rotateX(0)}
+}
+.pg-mail-front[hidden]{display:none!important}
+.pg-mail-front [hidden]{display:none!important}
+.pg-mail-front h3{font-size:16px;margin:0 0 10px}
+.pg-mail-front select,.pg-mail-front input[type=text]{
+    width:100%;padding:10px;margin:6px 0 12px;border:1px solid var(--border);
+    border-radius:8px;background:var(--card);color:var(--text);
+}
+.pg-mail-lbl{font-size:12px;font-weight:600;display:block}
+.pg-mail-hint{font-size:11px;color:var(--muted);margin-top:10px}
+.pg-mail-toast{
+    position:absolute;bottom:26px;left:50%;transform:translateX(-50%);z-index:60;
+    max-width:90vw;padding:11px 18px;border-radius:10px;font-size:13px;
+    background:#0b1330;color:#fff;border:1px solid var(--accent,#2fd8ff);box-shadow:0 8px 30px #0008;
+}
+.pg-mail-toast.error{border-color:#ef4444;color:#fecaca}
+@media(max-width:600px){
+    .pg-mail-panel{width:100vw;height:100%;border-radius:0}
+}
+@media (prefers-reduced-motion:reduce){.pg-mail-front:not([hidden]){animation:none}}
+</style>
+
+<div class="pg-cat-wrap" data-category-emails-api="{% url 'category_emails_api' %}" data-create-category-api="{% url 'create_email_category' %}" data-subcategories-api="{% url 'category_subcategories_api' %}" data-email-detail-base="/email/" data-email-action-base="/email/">
+
+    <!-- HEADER -->
+    <div class="pg-cat-head">
+        <div>
+            <h1>📂 Categorized Emails</h1>
+            <p>Organize and manage your emails intelligently.</p>
+        </div>
+        <div class="pg-cat-actions">
+            <button class="pg-cat-btn" type="button" id="pgCatRefresh">
+                ↻ Refresh
+            </button>
+            <button class="pg-cat-btn pg-cat-primary" type="button" id="pgCatCreate">
+                + Create Category
+            </button>
+        </div>
+    </div>
+
+    <!-- STATISTICS -->
+    <div class="pg-cat-stats">
+        <div class="pg-cat-stat">
+            <div class="pg-cat-stat-label">Total Categorized Emails</div>
+            <div class="pg-cat-stat-value">{{ total_categorized|default:0 }}</div>
+        </div>
+        <div class="pg-cat-stat">
+            <div class="pg-cat-stat-label">Active Categories</div>
+            <div class="pg-cat-stat-value">{{ active_category_count|default:0 }}</div>
+        </div>
+        <div class="pg-cat-stat">
+            <div class="pg-cat-stat-label">Custom Categories</div>
+            <div class="pg-cat-stat-value">{{ custom_category_count|default:0 }}</div>
+        </div>
+    </div>
+
+    <!-- CREATE CATEGORY PANEL -->
+    <section class="pg-cat-builder" id="pgCatBuilder">
+        <h3>Create or Select Category</h3>
+        <p>Select an existing category or create your own category.</p>
+
+        <div class="pg-cat-mode">
+            <button class="pg-cat-btn active" type="button" data-mode="existing" id="pgCatExistingMode">
+                Select Existing
+            </button>
+            <button class="pg-cat-btn" type="button" data-mode="custom" id="pgCatCustomMode">
+                Create Custom
+            </button>
+        </div>
+
+        <!-- EXISTING CATEGORY -->
+        <div id="pgCatExistingForm">
+            <div class="pg-cat-form-grid">
+                <div class="pg-cat-field">
+                    <label>Select Main Category</label>
+                    <select id="pgCatExistingParent">
+                        <option value="">Choose main category</option>
+                        {% for category in all_categories %}
+                        <option value="{{ category.slug }}">
+                            {{ category.name }}
+                        </option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="pg-cat-field">
+                    <label>Select Subcategory</label>
+                    <select id="pgCatExistingChild" disabled>
+                        <option value="">Select main category first</option>
+                    </select>
+                </div>
+            </div>
+            <p class="pg-cat-note">
+                Existing categories will be connected to the classification engine.
+            </p>
+        </div>
+
+        <!-- CUSTOM CATEGORY -->
+        <div id="pgCatCustomForm" class="pg-cat-hidden">
+            <div class="pg-cat-form-grid">
+                <div class="pg-cat-field">
+                    <label>Custom Main Category Name</label>
+                    <input type="text" id="pgCatCustomName"
+                           placeholder="Enter category name">
+                </div>
+                <div class="pg-cat-field">
+                    <label>Parent Category (Optional)</label>
+                    <select id="pgCatCustomParent">
+                        <option value="">Create as main category</option>
+                        {% for category in all_categories %}
+                        <option value="{{ category.slug }}">
+                            {{ category.name }}
+                        </option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="pg-cat-field">
+                    <label>Subcategory Name (Optional)</label>
+                    <input type="text" id="pgCatCustomChild"
+                           placeholder="Enter subcategory name">
+                </div>
+            </div>
+            <p class="pg-cat-note">
+                New categories will be registered for future rule-based classification.
+            </p>
+        </div>
+
+        <div class="pg-cat-form-actions">
+            <button class="pg-cat-btn" type="button" id="pgCatCancel">
+                Cancel
+            </button>
+            <button class="pg-cat-btn pg-cat-primary" type="button" id="pgCatSave">
+                Save Category
+            </button>
+        </div>
+    </section>
+
+    <!-- SEARCH AND SORT -->
+    <div class="pg-cat-toolbar">
+        <input type="search" class="pg-cat-search"
+               id="pgCatSearch"
+               placeholder="Search categories or subcategories...">
+
+        <select class="pg-cat-sort" id="pgCatSort">
+            <option value="highest">Most Emails</option>
+            <option value="lowest">Least Emails</option>
+            <option value="az">A - Z</option>
+        </select>
+    </div>
+
+    <!-- CATEGORY LIST -->
+    <div class="pg-cat-section-title">
+        Your Active Categories
+    </div>
+
+    <div class="pg-cat-grid-scroll">
+    <div class="pg-cat-grid" id="pgCatGrid">
+
+        {% for category in category_groups %}
+        {% if category.count > 0 %}
+
+        <article class="pg-cat-card"
+                 data-name="{{ category.name|lower }}"
+                 data-count="{{ category.count }}"
+                 data-slug="{{ category.slug }}">
+
+            <div class="pg-cat-card-top">
+                <div class="pg-cat-icon">
+                    {{ category.icon|default:"📁" }}
+                </div>
+
+                <div class="pg-cat-info">
+                    <div class="pg-cat-name">{{ category.name }}</div>
+                    <div class="pg-cat-count">
+                        {{ category.count }} Emails
+                    </div>
+                </div>
+
+                <button class="pg-cat-open"
+                        type="button"
+                        data-open-category="{{ category.id }}">
+                    Open →
+                </button>
+            </div>
+
+            {% if category.subcategories %}
+            <div class="pg-cat-sub">
+                <details>
+                    <summary>
+                        <span>View Subcategories</span>
+                        <span>{{ category.subcategory_count|default:0 }}</span>
+                    </summary>
+
+                    <div class="pg-cat-sub-list">
+                        {% for subcategory in category.subcategories %}
+                        {% if subcategory.count > 0 %}
+                        <button class="pg-cat-sub-item"
+                                type="button"
+                                data-open-subcategory="{{ subcategory.id }}"
+                                data-parent="{{ category.id }}">
+                            <span>{{ subcategory.name }}</span>
+                            <span class="pg-cat-sub-count">
+                                {{ subcategory.count }}
+                            </span>
+                        </button>
+                        {% endif %}
+                        {% endfor %}
+                    </div>
+                </details>
+            </div>
+            {% endif %}
+
+        </article>
+
+        {% endif %}
+        {% endfor %}
+
+    </div>
+    </div>
+
+
+    <!-- CATEGORY EMAIL VIEWER -->
+    <section class="pg-cat-viewer" id="pgCatEmailViewer" aria-live="polite">
+        <div class="pg-cat-viewer-head">
+            <div>
+                <h3 id="pgCatViewerTitle">Select a category to view emails</h3>
+                <p id="pgCatViewerSubtitle">Choose a category or subcategory above. Its emails will appear here.</p>
+            </div>
+            <button type="button" class="pg-cat-btn" id="pgCatClearSelection">Clear</button>
+        </div>
+
+        <div class="pg-cat-viewer-filters">
+            <input type="search" id="pgCatEmailSearch" placeholder="Search sender, subject or message...">
+            <select id="pgCatEmailStatus">
+                <option value="all">All emails</option>
+                <option value="unread">Unread</option>
+                <option value="read">Read</option>
+                <option value="important">Important</option>
+                <option value="starred">Starred</option>
+                <option value="urgent">Urgent</option>
+            </select>
+            <select id="pgCatEmailSort">
+                <option value="newest">Newest first</option>
+                <option value="oldest">Oldest first</option>
+            </select>
+            <input type="date" id="pgCatDateFrom" aria-label="From date">
+            <input type="date" id="pgCatDateTo" aria-label="To date">
+        </div>
+
+        <div class="pg-cat-viewer-body">
+            <div class="pg-cat-email-list" id="pgCatEmailList">
+                <div class="pg-cat-viewer-empty">Select a category to load its emails.</div>
+            </div>
+            <article class="pg-cat-email-detail" id="pgCatEmailDetail">
+                <div class="pg-cat-viewer-empty">Click an email to read its full content here.</div>
+            </article>
+        </div>
+        <div class="pg-cat-viewer-status" id="pgCatEmailStatusLine">No category selected</div>
+    </section>
+
+    <!-- EMPTY SEARCH -->
+    <div class="pg-cat-empty" id="pgCatEmpty">
+        <div style="font-size:30px;margin-bottom:10px">📭</div>
+        <strong>No categories found</strong>
+        <p style="font-size:12px;margin-top:7px">
+            Try another search or create a custom category.
+        </p>
+    </div>
+
+
+<!-- RIGHT SIDE EMAIL DETAIL PANEL (3D magic open / close) -->
+<div class="pg-mail-overlay" id="pgMailOverlay" aria-hidden="true">
+ <section class="pg-mail-panel" role="dialog" aria-modal="true" aria-labelledby="pgMailSubject">
+  <header class="pg-mail-panel-head"><div><small>MAILMIND AI · EMAIL</small><h2 id="pgMailSubject">Email details</h2><div id="pgMailMeta"></div></div><button type="button" id="pgMailClose" aria-label="Close">✕</button></header>
+  <nav class="pg-mail-actions" id="pgMailToolbar">
+   <button data-mail-action="reply">↩ Reply</button><button data-mail-action="ai-reply">✨ AI Reply</button><button data-mail-action="forward">↗ Forward</button><button data-mail-action="star">☆ Star</button><button data-mail-action="read">Mark unread</button><button data-mail-action="important">Mark important</button><button data-mail-action="customize-category">🗂 Categories Customize</button><button data-mail-action="archive">Archive</button><button data-mail-action="delete" class="danger">Delete</button><button data-mail-action="download-all">Download Attachments</button><button data-mail-action="print">Print</button>
+  </nav>
+  <main class="pg-mail-content"><div id="pgMailLoading">Loading email…</div><div id="pgMailError" hidden></div><div id="pgMailInfo" hidden>
+   <div class="pg-mail-grid"><div><small>From</small><span id="pgMailFrom"></span></div><div><small>To</small><span id="pgMailTo"></span></div><div id="pgMailCcWrap"><small>CC</small><span id="pgMailCc"></span></div><div id="pgMailBccWrap"><small>BCC</small><span id="pgMailBcc"></span></div><div><small>Received</small><span id="pgMailDate"></span></div><div><small>Category</small><span id="pgMailCategory"></span></div><div><small>Priority</small><span id="pgMailPriority"></span></div><div><small>Classification</small><span id="pgMailClassification"></span></div></div>
+   <section id="pgMailAttachmentsWrap" hidden><h3>📎 Attachments</h3><div id="pgMailAttachments"></div></section><section><h3>Message</h3><div id="pgMailPlainBody" hidden></div><iframe id="pgMailHtmlBody" title="Email content" sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox" referrerpolicy="no-referrer" hidden></iframe></section>
+   <section id="pgMailComposer" class="pg-mail-front" hidden><h3 id="pgMailComposerTitle">Reply</h3><input type="email" id="pgMailForwardTo" placeholder="Forward recipient email" hidden><textarea id="pgMailReplyText" rows="9" placeholder="Write your reply…"></textarea><label>Attach files <input type="file" id="pgMailReplyFiles" multiple></label><div class="pg-mail-compose-actions"><button id="pgMailSaveDraft" type="button">Save Draft</button><button id="pgMailSend" type="button">Send</button><button id="pgMailCancelComposer" type="button">Cancel</button></div><p id="pgMailComposerStatus" role="status"></p></section>
+   <section id="pgMailCategoryDialog" class="pg-mail-front" hidden>
+    <h3>🗂 Categories Customize</h3>
+    <p class="pg-mail-hint" id="pgMailCatCurrent"></p>
+    <label class="pg-mail-lbl" for="pgMailCatMain">Main category</label>
+    <select id="pgMailCatMain">
+     <option value="">Choose category…</option>
+     {% for category in all_categories %}
+     <option value="{{ category.slug }}">{{ category.name }}</option>
+     {% endfor %}
+     <option value="__new__">➕ Create new category…</option>
+    </select>
+    <div id="pgMailCatNewWrap" hidden><label class="pg-mail-lbl" for="pgMailCatNewName">New category name</label><input type="text" id="pgMailCatNewName" placeholder="Enter new category name"></div>
+    <div id="pgMailCatSubWrap"><label class="pg-mail-lbl" for="pgMailCatSub">Subcategory</label><select id="pgMailCatSub" disabled><option value="">Select category first</option></select></div>
+    <div id="pgMailCatNewSubWrap" hidden><label class="pg-mail-lbl" for="pgMailCatNewSub">New subcategory name</label><input type="text" id="pgMailCatNewSub" placeholder="Enter subcategory name"></div>
+    <div class="pg-mail-compose-actions"><button id="pgMailCatSave" type="button">Save Category</button><button id="pgMailCatCancel" type="button">Cancel</button></div>
+    <p class="pg-mail-hint">This email will be moved to the selected category. If it is not in the list, create a new one.</p>
+   </section>
+  </div></main>
+ </section>
+ <div class="pg-mail-toast" id="pgMailToast" role="status" hidden></div>
+</div>
+
+</div>
+
+<script>
+(function () {
+    const pgCatGrid = document.getElementById("pgCatGrid");
+    const pgCatSearch = document.getElementById("pgCatSearch");
+    const pgCatSort = document.getElementById("pgCatSort");
+    const pgCatBuilder = document.getElementById("pgCatBuilder");
+    const pgCatEmpty = document.getElementById("pgCatEmpty");
+
+    let pgCatMode = "existing";
+
+    function pgCatToast(message) {
+        if (typeof toast === "function") {
+            toast(message);
+        } else {
+            alert(message);
+        }
+    }
+
+    function pgCatOpenBuilder() {
+        pgCatBuilder.classList.add("show");
+        pgCatBuilder.scrollIntoView({behavior:"smooth",block:"nearest"});
+    }
+
+    function pgCatCloseBuilder() {
+        pgCatBuilder.classList.remove("show");
+    }
+
+    function pgCatSetMode(mode) {
+        pgCatMode = mode;
+
+        document.getElementById("pgCatExistingForm")
+            .classList.toggle("pg-cat-hidden", mode !== "existing");
+
+        document.getElementById("pgCatCustomForm")
+            .classList.toggle("pg-cat-hidden", mode !== "custom");
+
+        document.getElementById("pgCatExistingMode")
+            .classList.toggle("active", mode === "existing");
+
+        document.getElementById("pgCatCustomMode")
+            .classList.toggle("active", mode === "custom");
+    }
+
+    function pgCatFilter() {
+        const pgQuery = pgCatSearch.value.toLowerCase().trim();
+        let pgVisible = 0;
+
+        pgCatGrid.querySelectorAll(".pg-cat-card").forEach(pgCard => {
+            const pgName = pgCard.dataset.name || "";
+            const pgSubNames = Array.from(
+                pgCard.querySelectorAll(".pg-cat-sub-item")
+            ).map(pgItem => pgItem.textContent.toLowerCase()).join(" ");
+
+            const pgMatch = (pgName + " " + pgSubNames).includes(pgQuery);
+
+            pgCard.classList.toggle("pg-cat-hidden", !pgMatch);
+
+            if (pgMatch) pgVisible++;
+        });
+
+        pgCatEmpty.style.display = pgVisible ? "none" : "block";
+    }
+
+    function pgCatSortCards() {
+        const pgCards = Array.from(
+            pgCatGrid.querySelectorAll(".pg-cat-card")
+        );
+
+        const pgSort = pgCatSort.value;
+
+        pgCards.sort((a, b) => {
+            if (pgSort === "highest") {
+                return Number(b.dataset.count) - Number(a.dataset.count);
+            }
+            if (pgSort === "lowest") {
+                return Number(a.dataset.count) - Number(b.dataset.count);
+            }
+            return a.dataset.name.localeCompare(b.dataset.name);
+        });
+
+        pgCards.forEach(pgCard => pgCatGrid.appendChild(pgCard));
+        pgCatFilter();
+    }
+
+    document.getElementById("pgCatCreate")
+        .addEventListener("click", pgCatOpenBuilder);
+
+    document.getElementById("pgCatCancel")
+        .addEventListener("click", pgCatCloseBuilder);
+
+    document.getElementById("pgCatExistingMode")
+        .addEventListener("click", () => pgCatSetMode("existing"));
+
+    document.getElementById("pgCatCustomMode")
+        .addEventListener("click", () => pgCatSetMode("custom"));
+
+    pgCatSearch.addEventListener("input", pgCatFilter);
+    pgCatSort.addEventListener("change", pgCatSortCards);
+
+    document.getElementById("pgCatRefresh")
+        .addEventListener("click", () => window.location.reload());
+
+    const pgWrap = document.querySelector(".pg-cat-wrap");
+    const pgCreateUrl = pgWrap.dataset.createCategoryApi;
+
+    function pgCsrfToken() {
+        const match = document.cookie.match(/(?:^|; )csrftoken=([^;]*)/);
+        return match ? decodeURIComponent(match[1]) : "";
+    }
+
+    document.getElementById("pgCatExistingParent").addEventListener("change", async function () {
+        const child = document.getElementById("pgCatExistingChild");
+        child.innerHTML = '<option value="">Loading subcategories...</option>';
+        child.disabled = true;
+        if (!this.value) {
+            child.innerHTML = '<option value="">Select main category first</option>';
+            return;
+        }
+        try {
+            const url = pgWrap.dataset.subcategoriesApi + "?category_id=" + encodeURIComponent(this.value);
+            const response = await fetch(url, {credentials:"same-origin"});
+            const data = await response.json();
+            if (!response.ok || !data.success) throw new Error(data.message || "Unable to load subcategories");
+            child.innerHTML = '<option value="">No subcategory selected</option>';
+            data.subcategories.forEach(item => {
+                const option = document.createElement("option");
+                option.value = item.id;
+                option.textContent = item.name;
+                child.appendChild(option);
+            });
+            child.disabled = false;
+        } catch (error) {
+            child.innerHTML = '<option value="">Could not load subcategories</option>';
+            pgCatToast(error.message);
+        }
+    });
+
+    document.getElementById("pgCatSave").addEventListener("click", async () => {
+        let payload;
+        if (pgCatMode === "existing") {
+            const categoryId = document.getElementById("pgCatExistingParent").value;
+            const subcategoryId = document.getElementById("pgCatExistingChild").value;
+            if (!categoryId) {
+                pgCatToast("Please select an existing category.");
+                return;
+            }
+            payload = {mode:"existing", category_id:categoryId, subcategory_id:subcategoryId || null};
+        } else {
+            const name = document.getElementById("pgCatCustomName").value.trim();
+            const parentId = document.getElementById("pgCatCustomParent").value;
+            const childName = document.getElementById("pgCatCustomChild").value.trim();
+            if (!name && !parentId) {
+                pgCatToast("Please enter a category name.");
+                return;
+            }
+            payload = {mode:"custom", name:name, parent_id:parentId || null, child_name:childName};
+        }
+
+        try {
+            const response = await fetch(pgCreateUrl, {
+                method:"POST",
+                credentials:"same-origin",
+                headers:{
+                    "Content-Type":"application/json",
+                    "X-CSRFToken":pgCsrfToken(),
+                    "X-Requested-With":"XMLHttpRequest"
+                },
+                body:JSON.stringify(payload)
+            });
+            const data = await response.json();
+            if (!response.ok || !data.success) throw new Error(data.message || "Unable to save category");
+            pgCatToast(data.message || "Saved successfully");
+            window.location.reload();
+        } catch (error) {
+            pgCatToast(error.message);
+        }
+    });
+
+    // Category email viewer: category/subcategory selection, filters, list and detail.
+    const pgEmailList = document.getElementById("pgCatEmailList");
+    const pgEmailDetail = document.getElementById("pgCatEmailDetail");
+    const pgEmailStatusLine = document.getElementById("pgCatEmailStatusLine");
+    const pgViewerTitle = document.getElementById("pgCatViewerTitle");
+    const pgViewerSubtitle = document.getElementById("pgCatViewerSubtitle");
+
+    const pgEmailState = {
+        categoryId:null, subcategoryId:null, categoryName:"",
+        loading:false, requestId:0, shown:0
+    };
+
+    function pgFormatDate(value) {
+        if (!value) return "";
+        const date = new Date(value);
+        return Number.isNaN(date.getTime()) ? "" : date.toLocaleString();
+    }
+
+    function pgSetEmailMessage(container, message) {
+        container.replaceChildren();
+        const empty = document.createElement("div");
+        empty.className = "pg-cat-viewer-empty";
+        empty.textContent = message;
+        container.appendChild(empty);
+    }
+
+    function pgEmailParams() {
+        const params = new URLSearchParams();
+        params.set("category_id", pgEmailState.categoryId);
+        if (pgEmailState.subcategoryId) params.set("subcategory_id", pgEmailState.subcategoryId);
+        const query = document.getElementById("pgCatEmailSearch").value.trim();
+        const status = document.getElementById("pgCatEmailStatus").value;
+        const sort = document.getElementById("pgCatEmailSort").value;
+        const dateFrom = document.getElementById("pgCatDateFrom").value;
+        const dateTo = document.getElementById("pgCatDateTo").value;
+        if (query) params.set("q", query);
+        params.set("filter", status);
+        params.set("sort", sort);
+        if (dateFrom) params.set("date_from", dateFrom);
+        if (dateTo) params.set("date_to", dateTo);
+        return params;
+    }
+
+    function pgAddEmailRow(email) {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "pg-cat-email-row" + (email.is_read ? "" : " unread");
+        button.dataset.emailId = email.id;
+
+        const main = document.createElement("span");
+        main.className = "pg-cat-email-main";
+
+        const sender = document.createElement("span");
+        sender.className = "pg-cat-email-sender";
+        sender.textContent = email.sender || "Unknown sender";
+
+        const subject = document.createElement("span");
+        subject.className = "pg-cat-email-subject";
+        subject.textContent = email.subject || "No Subject";
+
+        const snippet = document.createElement("span");
+        snippet.className = "pg-cat-email-snippet";
+        snippet.textContent = email.snippet || "";
+
+        main.append(sender, subject, snippet);
+
+        const date = document.createElement("span");
+        date.className = "pg-cat-email-date";
+        date.textContent = pgFormatDate(email.received_at);
+
+        button.append(main, date);
+        button.addEventListener("click", () => pgOpenEmail(email.id, button));
+        pgEmailList.appendChild(button);
+    }
+
+    async function pgLoadCategoryEmails(reset=true) {
+        if (!pgEmailState.categoryId || pgEmailState.loading) return;
+        if (reset) {
+            pgEmailState.requestId++;
+            pgEmailState.shown = 0;
+            pgSetEmailMessage(pgEmailList, "Loading emails...");
+            pgSetEmailMessage(pgEmailDetail, "Select an email to read its content.");
+        }
+        pgEmailState.loading = true;
+        const requestId = pgEmailState.requestId;
+        pgEmailStatusLine.textContent = "Loading all matching emails...";
+        try {
+            const endpoint = pgWrap.dataset.categoryEmailsApi;
+            const response = await fetch(endpoint + "?" + pgEmailParams().toString(), {
+                credentials:"same-origin",
+                headers:{"X-Requested-With":"XMLHttpRequest"}
+            });
+            const data = await response.json();
+            if (requestId !== pgEmailState.requestId) return;
+            if (!response.ok || !data.success) throw new Error(data.message || "Could not load category emails.");
+            pgEmailList.replaceChildren();
+            data.emails.forEach(pgAddEmailRow);
+            pgEmailState.shown = data.emails.length;
+            if (!pgEmailState.shown) pgSetEmailMessage(pgEmailList, "No emails match this category and filters.");
+            pgEmailStatusLine.textContent = pgEmailState.shown + " emails loaded";
+        } catch (error) {
+            if (requestId === pgEmailState.requestId) {
+                pgSetEmailMessage(pgEmailList, error.message);
+                pgEmailStatusLine.textContent = "Email loading failed";
+            }
+            console.error("CATEGORY EMAIL LIST ERROR:", error);
+        } finally {
+            if (requestId === pgEmailState.requestId) pgEmailState.loading = false;
+        }
+    }
+
+    const pgMailOverlay=document.getElementById("pgMailOverlay");let pgCurrentEmail=null,pgComposerMode="reply";
+    function pgMailClose(){pgMailHideFront();pgMailOverlay.classList.remove("open");pgMailOverlay.setAttribute("aria-hidden","true");document.body.style.overflow="";}
+    function pgMailOpen(){pgMailOverlay.classList.add("open");pgMailOverlay.setAttribute("aria-hidden","false");document.body.style.overflow="hidden";}
+    document.getElementById("pgMailClose").addEventListener("click",pgMailClose);
+    pgMailOverlay.addEventListener("click",e=>{if(e.target===pgMailOverlay)pgMailClose();});
+    document.addEventListener("keydown",e=>{if(e.key!=="Escape"||!pgMailOverlay.classList.contains("open"))return;if(!document.getElementById("pgMailComposer").hidden||!document.getElementById("pgMailCategoryDialog").hidden){pgMailHideFront();return;}pgMailClose();});
+
+    /* NEW: popup helpers + toast (action ke message panel ke samne dikhte hain) */
+    function pgMailHideFront(){
+      document.getElementById("pgMailComposer").hidden=true;
+      document.getElementById("pgMailCategoryDialog").hidden=true;
+    }
+    let pgNotifyTimer;
+    function pgMailNotify(msg,isError){
+      const t=document.getElementById("pgMailToast");
+      t.textContent=msg;t.className="pg-mail-toast"+(isError?" error":"");t.hidden=false;
+      clearTimeout(pgNotifyTimer);pgNotifyTimer=setTimeout(()=>{t.hidden=true;},3200);
+    }
+    /* NEW: Categories Customize popup */
+    const pgCdMain=document.getElementById("pgMailCatMain"),pgCdSub=document.getElementById("pgMailCatSub");
+    function pgMailCatSync(){
+      const isNew=pgCdMain.value==="__new__";
+      document.getElementById("pgMailCatNewWrap").hidden=!isNew;
+      document.getElementById("pgMailCatSubWrap").hidden=isNew;
+      document.getElementById("pgMailCatNewSubWrap").hidden=!(isNew||pgCdSub.value==="__new__");
+    }
+    function pgMailCatOpen(){
+      pgMailHideFront();
+      const e=pgCurrentEmail||{};
+      document.getElementById("pgMailCatCurrent").textContent="Current: "+([e.category,e.subcategory].filter(Boolean).join(" / ")||"Not categorized");
+      pgCdMain.value="";pgCdSub.innerHTML='<option value="">Select category first</option>';pgCdSub.disabled=true;
+      document.getElementById("pgMailCatNewName").value="";document.getElementById("pgMailCatNewSub").value="";
+      pgMailCatSync();
+      document.getElementById("pgMailCategoryDialog").hidden=false;
+    }
+    pgCdMain.addEventListener("change",async()=>{
+      pgMailCatSync();
+      if(!pgCdMain.value||pgCdMain.value==="__new__"){pgCdSub.disabled=true;return;}
+      pgCdSub.disabled=true;pgCdSub.innerHTML='<option value="">Loading subcategories…</option>';
+      try{
+        const r=await fetch(pgWrap.dataset.subcategoriesApi+"?category_id="+encodeURIComponent(pgCdMain.value),{credentials:"same-origin"});
+        const d=await r.json();if(!r.ok||!d.success)throw new Error(d.message||"Unable to load subcategories");
+        pgCdSub.innerHTML='<option value="">No subcategory</option>';
+        d.subcategories.forEach(it=>{const o=document.createElement("option");o.value=it.id;o.textContent=it.name;pgCdSub.appendChild(o);});
+        const n=document.createElement("option");n.value="__new__";n.textContent="➕ Create new subcategory…";pgCdSub.appendChild(n);
+        pgCdSub.disabled=false;
+      }catch(err){pgCdSub.innerHTML='<option value="">Could not load subcategories</option>';pgMailNotify(err.message,true);}
+    });
+    pgCdSub.addEventListener("change",pgMailCatSync);
+    document.getElementById("pgMailCatCancel").addEventListener("click",()=>{document.getElementById("pgMailCategoryDialog").hidden=true;});
+    document.getElementById("pgMailCatSave").addEventListener("click",async()=>{
+      const main=pgCdMain.value;const extra={};
+      if(!main){pgMailNotify("Choose a category or create a new one.",true);return;}
+      if(main==="__new__"){
+        const name=document.getElementById("pgMailCatNewName").value.trim();
+        if(!name){pgMailNotify("Enter the new category name.",true);return;}
+        extra.new_category_name=name;
+        const sn=document.getElementById("pgMailCatNewSub").value.trim();if(sn)extra.new_subcategory_name=sn;
+      }else{
+        extra.category_id=main;
+        if(pgCdSub.value==="__new__"){
+          const sn=document.getElementById("pgMailCatNewSub").value.trim();
+          if(!sn){pgMailNotify("Enter the new subcategory name.",true);return;}
+          extra.new_subcategory_name=sn;
+        }else if(pgCdSub.value){extra.subcategory_id=pgCdSub.value;}
+      }
+      try{await pgMailAction("set-category",extra);document.getElementById("pgMailCategoryDialog").hidden=true;}catch(_){}
+    });
+    function pgMailText(id,value){document.getElementById(id).textContent=value||"—";}
+    function pgMailComposer(mode,text=""){pgComposerMode=mode;document.getElementById("pgMailComposer").hidden=false;document.getElementById("pgMailForwardTo").hidden=mode!=="forward";document.getElementById("pgMailComposerTitle").textContent=mode==="forward"?"Forward email":"Reply";document.getElementById("pgMailReplyText").value=text;document.getElementById("pgMailComposerStatus").textContent="";document.getElementById("pgMailReplyFiles").value="";}
+
+    /* NEW: email body ko normal email ki tarah dikhata hai (HTML tags text me nahi dikhte).
+       Sirf body dikhane ka kaam karta hai, baaki koi function nahi badla. */
+    function pgMailRenderBody(e){
+      const plain=document.getElementById("pgMailPlainBody"),frame=document.getElementById("pgMailHtmlBody");
+      const raw=e.body_html||e.body_text||e.body||"";
+      const looksHtml=!!e.body_html||/<(html|head|body|div|table|p|br|span|a|img|style|center|font)\b/i.test(raw);
+      if(looksHtml&&raw){
+        plain.hidden=true;frame.hidden=false;
+        frame.onload=()=>{try{frame.style.height=(frame.contentDocument.documentElement.scrollHeight+24)+"px";}catch(_){}};
+
+        frame.srcdoc='<base target="_blank"><style>html,body{background:#fff;color:#202124}body{font-family:Arial,sans-serif;font-size:14px;line-height:1.6;margin:12px;word-wrap:break-word}img{max-width:100%;height:auto}table{max-width:100%}</style>'+raw;
+      }else{
+        frame.hidden=true;frame.removeAttribute("srcdoc");
+        plain.hidden=false;plain.textContent=raw||e.snippet||"No email body available.";
+      }
+    }
+     // YAHAN pgMailPrint() PASTE KAREIN
+    function pgMailPrint() {
+       // Aapka diya hua complete print code
+    }
+
+    async function pgOpenEmail(emailId, selectedButton) {
+    // Existing code
+    }
+
+    async function pgOpenEmail(emailId,selectedButton){
+      pgCurrentEmail=null;pgMailOpen();document.getElementById("pgMailLoading").hidden=false;document.getElementById("pgMailError").hidden=true;document.getElementById("pgMailInfo").hidden=true;document.getElementById("pgMailLoading").textContent="Loading email details…";pgMailHideFront();
+      pgEmailList.querySelectorAll(".pg-cat-email-row").forEach(r=>r.classList.remove("active"));if(selectedButton)selectedButton.classList.add("active");
+      try{const r=await fetch(pgWrap.dataset.emailDetailBase+encodeURIComponent(emailId)+"/",{credentials:"same-origin",headers:{"X-Requested-With":"XMLHttpRequest"}});const d=await r.json();if(!r.ok||!d.success)throw new Error(d.message||d.error||"Could not load email");const e=d.email;pgCurrentEmail=e;
+        pgMailText("pgMailSubject",e.subject||"No Subject");pgMailText("pgMailMeta",(e.is_read?"Read":"Unread")+" · "+pgFormatDate(e.received_at));pgMailText("pgMailFrom",e.sender);pgMailText("pgMailTo",e.receiver);pgMailText("pgMailCc",e.cc);pgMailText("pgMailBcc",e.bcc);pgMailText("pgMailDate",pgFormatDate(e.received_at));pgMailText("pgMailCategory",[e.category,e.subcategory].filter(Boolean).join(" / "));pgMailText("pgMailPriority",e.is_important?"Important":(e.is_urgent?"Urgent":"Normal"));pgMailText("pgMailClassification",e.classification_method||"Not recorded");document.getElementById("pgMailCcWrap").hidden=!e.cc;document.getElementById("pgMailBccWrap").hidden=!e.bcc;
+        const box=document.getElementById("pgMailAttachments");box.replaceChildren();(e.attachments||[]).forEach(a=>{const row=document.createElement("div");row.className="pg-mail-attachment";const name=document.createElement("span");name.textContent=a.filename||"Attachment";const link=document.createElement("a");link.href=a.download_url;link.textContent="Download";row.append(name,link);box.appendChild(row);});document.getElementById("pgMailAttachmentsWrap").hidden=!(e.attachments||[]).length;
+        pgMailRenderBody(e);
+        document.querySelector('[data-mail-action="star"]').textContent=e.is_starred?"★ Unstar":"☆ Star";document.querySelector('[data-mail-action="read"]').textContent=e.is_read?"Mark unread":"Mark read";document.querySelector('[data-mail-action="important"]').textContent=e.is_important?"Unmark important":"Mark important";document.getElementById("pgMailLoading").hidden=true;document.getElementById("pgMailInfo").hidden=false;
+      }catch(err){document.getElementById("pgMailLoading").hidden=true;const box=document.getElementById("pgMailError");box.hidden=false;box.textContent=err.message;}}
+    async function pgMailAction(action,extra={}){
+      if(!pgCurrentEmail)return;
+      const status=document.getElementById("pgMailComposerStatus");status.textContent="Processing…";
+      const fd=new FormData();fd.append("action",action);
+      Object.entries(extra).forEach(([k,v])=>{if(k==="files")v.forEach(f=>fd.append("attachments",f));else fd.append(k,v);});
+      try{
+        const r=await fetch(pgWrap.dataset.emailActionBase+pgCurrentEmail.id+"/action/",{method:"POST",credentials:"same-origin",headers:{"X-CSRFToken":pgCsrfToken(),"X-Requested-With":"XMLHttpRequest"},body:fd});
+        const d=await r.json();
+        if(!r.ok||!d.success)throw new Error(d.message||d.error||"Action failed");
+        status.textContent=d.message||"Completed";
+        pgMailNotify(d.message||"Completed");
+        if(["star","read","important","set-category"].includes(action)){const id=pgCurrentEmail.id;await pgOpenEmail(id,null);if(pgEmailState.categoryId)pgLoadCategoryEmails(true);}
+        else if(["archive","delete","send","forward"].includes(action)){pgMailClose();if(pgEmailState.categoryId)pgLoadCategoryEmails(true);}
+        return d;
+      }catch(err){status.textContent=err.message;pgMailNotify(err.message,true);throw err;}
+    }
+    document.getElementById("pgMailToolbar").addEventListener("click",async ev=>{
+      const b=ev.target.closest("[data-mail-action]");if(!b||!pgCurrentEmail)return;
+      const a=b.dataset.mailAction;
+      if(a==="reply"){pgMailHideFront();return pgMailComposer("reply");}
+      if(a==="forward"){pgMailHideFront();return pgMailComposer("forward","\n\n---------- Forwarded message ----------\n"+(pgCurrentEmail.body_text||""));}
+      if(a==="customize-category")return pgMailCatOpen();
+      if(a==="download-all"){
+        const links=Array.from(document.querySelectorAll("#pgMailAttachments a[href]")).filter(x=>x.href);
+        if(!links.length)return pgMailNotify("No attachments available.",true);
+        window.location.href=pgWrap.dataset.emailActionBase+pgCurrentEmail.id+"/attachments/download/";return;
+      }
+      if(a==="print"){const f=document.getElementById("pgMailHtmlBody");if(!f.hidden&&f.contentWindow)f.contentWindow.print();else window.print();return;}
+      if(a==="ai-reply"){
+        pgMailNotify("Generating AI reply…");
+        try{
+          const r=await fetch(pgWrap.dataset.emailActionBase+pgCurrentEmail.id+"/ai-reply/",{method:"POST",credentials:"same-origin",headers:{"X-CSRFToken":pgCsrfToken(),"X-Requested-With":"XMLHttpRequest"}});
+          const d=await r.json();if(!r.ok||!d.success)throw new Error(d.message||d.error||"AI generation failed");
+          pgMailHideFront();pgMailComposer("reply",d.reply||"");
+          document.getElementById("pgMailComposerStatus").textContent="Draft ready. Review it before sending.";
+          pgMailNotify("AI draft ready. Review it before sending.");
+        }catch(e){pgMailNotify(e.message,true);}
+        return;
+      }
+      if(a==="delete"&&!confirm("Move this email to Gmail Trash?"))return;
+      try{await pgMailAction(a);}catch(_){}
+    });
+    document.getElementById("pgMailCancelComposer").addEventListener("click",()=>document.getElementById("pgMailComposer").hidden=true);
+    document.getElementById("pgMailSaveDraft").addEventListener("click",async()=>{try{await pgMailAction("draft",{reply:document.getElementById("pgMailReplyText").value,mode:pgComposerMode,files:Array.from(document.getElementById("pgMailReplyFiles").files||[])});}catch(_){}});
+    document.getElementById("pgMailSend").addEventListener("click",async()=>{const reply=document.getElementById("pgMailReplyText").value.trim();if(!reply)return alert("Write a message first.");const forward=pgComposerMode==="forward";if(!confirm(forward?"Send this forwarded email?":"Send this reply now?"))return;try{await pgMailAction(forward?"forward":"send",{reply,mode:pgComposerMode,to:document.getElementById("pgMailForwardTo").value,files:Array.from(document.getElementById("pgMailReplyFiles").files||[])});}catch(_){}});
+
+    pgCatGrid.addEventListener("click", event => {
+        const button = event.target.closest("[data-open-category], [data-open-subcategory]");
+        if (!button) return;
+
+        const categoryId = button.dataset.openCategory || button.dataset.parent;
+        const subcategoryId = button.dataset.openSubcategory || null;
+        const card = button.closest(".pg-cat-card");
+        const categoryName = card ? card.querySelector(".pg-cat-name").textContent.trim() : "Category";
+
+        pgEmailState.categoryId = categoryId;
+        pgEmailState.subcategoryId = subcategoryId;
+        pgEmailState.categoryName = categoryName;
+
+        pgViewerTitle.textContent = subcategoryId ? "Loading subcategory emails..." : categoryName + " Emails";
+        pgViewerSubtitle.textContent = subcategoryId ? "Filtered by selected subcategory" : "Showing classified emails in this category";
+        pgEmailState.requestId++;
+        pgEmailState.loading = false;
+        pgEmailState.shown = 0;
+        pgLoadCategoryEmails(true);
+
+        document.getElementById("pgCatEmailViewer").scrollIntoView({behavior:"smooth",block:"start"});
+    });
+
+    ["pgCatEmailSearch","pgCatEmailStatus","pgCatEmailSort","pgCatDateFrom","pgCatDateTo"].forEach(id => {
+        const element = document.getElementById(id);
+        element.addEventListener(id === "pgCatEmailSearch" ? "input" : "change", () => {
+            if (pgEmailState.categoryId) pgLoadCategoryEmails(true);
+        });
+    });
+
+    document.getElementById("pgCatClearSelection").addEventListener("click", () => {
+        pgEmailState.categoryId = null;
+        pgEmailState.subcategoryId = null;
+        pgSetEmailMessage(pgEmailList, "Select a category to load its emails.");
+        pgSetEmailMessage(pgEmailDetail, "Click an email to read its full content here.");
+        pgViewerTitle.textContent = "Select a category to view emails";
+        pgViewerSubtitle.textContent = "Choose a category or subcategory above. Its emails will appear here.";
+        pgEmailStatusLine.textContent = "No category selected";
+    });
+
+    // Initial ordering by email count.
+    pgCatSortCards();
+    // Open selected email from Starred Emails page
+const urlParams = new URLSearchParams(window.location.search);
+const openEmailId = urlParams.get("open_email");
+
+if (openEmailId) {
+    pgOpenEmail(openEmailId, null);
+
+    // Remove query parameter after openingA
+    window.history.replaceState(
+        {},
+        document.title,
+        window.location.pathname
+    );
+}
+
+})();
+</script>
